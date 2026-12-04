@@ -2592,7 +2592,7 @@ async function commonsSearchAny(queries){
 async function commonsSearch(text){
   const q=new URLSearchParams({action:'query',format:'json',origin:'*',generator:'search',gsrnamespace:'6',gsrlimit:'12',gsrsearch:text+' filetype:audio',prop:'imageinfo',iiprop:'url|mime|extmetadata',iiextmetadatafilter:'LicenseShortName|Artist'});
   const r=await fetch(COMMONS_API+'?'+q); const j=await r.json();
-  return Object.values((j.query||{}).pages||{}).filter(p=>p.imageinfo&&/^(audio|application\/ogg|video)/.test(p.imageinfo[0].mime||''));
+  return Object.values((j.query||{}).pages||{}).filter(p=>p.imageinfo&&/^(audio|application\/ogg|video)/.test(p.imageinfo[0].mime||'')&&!/midi?$/i.test(p.imageinfo[0].mime||'')&&!/\.midi?$/i.test(p.title));
 }
 function plainMeta(p,k){ const v=(((p.imageinfo||[])[0]||{}).extmetadata||{})[k]; return v?String(v.value).replace(/<[^>]*>/g,'').trim():''; }
 function readCardBox(){ try{ return JSON.parse($('#cardIn').value.replace(/^[^{]*/,'').replace(/[^}]*$/,'')); }catch(e){ return null; } }
@@ -2606,6 +2606,17 @@ function previewPlay(urls,start,end,btn){
   previewA=a; if(btn){ btn.classList.add('on'); btn.textContent='■'; document.querySelectorAll('.pv').forEach(b=>b.dataset.was=''); btn.dataset.was='1'; }
   const go=()=>{ try{ a.currentTime=+start||0; }catch(e){} a.play().catch(()=>toast('재생 버튼을 한 번 더 눌러 주세요.')); const t=()=>{ if(previewA!==a) return; if(end&&a.currentTime>=+end){ a.pause(); if(btn){btn.classList.remove('on');btn.textContent='▶';} return; } requestAnimationFrame(t); }; t(); };
   if(a.readyState>=1) go(); else a.addEventListener('loadedmetadata',go,{once:true});
+}
+/* 파일이 있어도 휴대폰에서 못 재생하는 형식(midi 등)이 있으므로, 학생 화면과 같은 주소 목록으로 실제로 불러와 본다 */
+function probeAudio(list,ms){
+  return new Promise(res=>{
+    let k=0,done=false; const a=new Audio(); a.preload='metadata';
+    const fin=v=>{ if(done) return; done=true; clearTimeout(t); a.removeAttribute('src'); a.load(); res(v); };
+    const next=()=>{ if(++k<list.length){ a.src=list[k]; a.load(); } else fin(-1); };
+    const t=setTimeout(()=>fin(-2),ms||10000);
+    a.addEventListener('loadedmetadata',()=>fin(k)); a.addEventListener('error',next);
+    a.src=list[0]; a.load();
+  });
 }
 async function audioCheck(){
   const box=$('#audioChk'), c=readCardBox();
@@ -2627,7 +2638,12 @@ async function audioCheck(){
       ${ok?'<button class="btn ghost small pv" type="button" data-play="seg">▶</button> 구간 듣기':''}</p>
       <p><button class="link" type="button" data-find="${i}">다른 녹음 찾기</button> <input class="qin" type="text" placeholder="검색어(영문 권장)" value="${esc(searchQueries(c,s)[0]||'')}" style="width:55%;padding:4px 8px"></p><div class="found"></div></div>`; }).join('')}</div>`;
   box.querySelectorAll('.arow').forEach(row=>{
-    const i=+row.dataset.i;
+    const i=+row.dataset.i, sec=c.sections[i];
+    if(sec.commons&&exists(sec.commons)) probeAudio(srcList(sec)).then(r=>{
+      const tag=row.querySelector('.ok'); if(!tag) return;
+      if(r===-1){ tag.className='warn'; tag.textContent='✗ 파일은 있지만 재생되지 않아요(형식 문제일 수 있어요)'; audioCheck.missing=(audioCheck.missing||0)+1; const pv=row.querySelector('[data-play]'); if(pv) pv.remove(); }
+      else if(r>=0) tag.textContent='✓ 음원 있음 · 재생 확인';
+    });
     row.querySelectorAll('.sec-n').forEach(inp=>inp.onchange=()=>{ const c2=readCardBox(); if(!c2) return; const v=inp.value===''?null:Math.max(0,+inp.value); if(v==null) delete c2.sections[i][inp.dataset.k]; else c2.sections[i][inp.dataset.k]=v; writeCardBox(c2); });
     const pb=row.querySelector('[data-play]'); if(pb) pb.onclick=()=>{ const c2=readCardBox(), s=c2.sections[i]; previewPlay(srcList(s),s.start,s.end,pb); };
     row.querySelector('[data-find]').onclick=async()=>{
