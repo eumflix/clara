@@ -2565,6 +2565,21 @@ async function commonsInfo(titles){
   const r=await fetch(COMMONS_API+'?'+q); const j=await r.json();
   return Object.values((j.query||{}).pages||{});
 }
+/* 한글·긴 문장은 커먼즈 검색에 안 걸리므로 영문 단어와 파일 이름에서 후보 검색어를 만든다 */
+function searchQueries(c,s){
+  const out=[], add=t=>{ t=String(t||'').replace(/\s+/g,' ').trim(); if(t&&!out.includes(t)) out.push(t); };
+  const lat=t=>(String(t||'').match(/[A-Za-z][A-Za-z.'-]*|\d+/g)||[]).join(' ');
+  const stem=n=>String(n||'').replace(/^File:/i,'').replace(/\.(oga|ogg|opus|mp3|wav|flac|mid|midi)$/i,'').replace(/[_-]+/g,' ');
+  const info=c.info||{};
+  if(s&&s.commons){ const st=stem(s.commons); add(st); const w=st.split(' ').filter(x=>!/^(john|harrison|violin|piano|orchestra)$/i.test(x)); add(w.slice(0,4).join(' ')); add(w.slice(0,2).join(' ')); }
+  add(lat(info.composer)+' '+lat(info.piece)); add(lat(info.piece)); add(lat(info.composer).split(' ').slice(-1)[0]+' '+lat(info.piece).split(' ').slice(0,2).join(' '));
+  add([info.composer,info.piece].filter(Boolean).join(' '));
+  return out.filter(x=>x.length>2);
+}
+async function commonsSearchAny(queries){
+  for(const q of queries){ const r=await commonsSearch(q); if(r.length) return {res:r,q}; }
+  return {res:[],q:queries[0]||''};
+}
 async function commonsSearch(text){
   const q=new URLSearchParams({action:'query',format:'json',origin:'*',generator:'search',gsrnamespace:'6',gsrlimit:'12',gsrsearch:text+' filetype:audio',prop:'imageinfo',iiprop:'url|mime|extmetadata',iiextmetadatafilter:'LicenseShortName|Artist'});
   const r=await fetch(COMMONS_API+'?'+q); const j=await r.json();
@@ -2601,7 +2616,7 @@ async function audioCheck(){
       ${s.desc?`<p class="hint">${esc(s.desc)}</p>`:''}
       <p class="row">시작 <input class="sec-n" data-k="start" type="number" min="0" step="1" value="${+s.start||0}">초 · 끝 <input class="sec-n" data-k="end" type="number" min="1" step="1" value="${s.end!=null?+s.end:''}">초
       ${ok?'<button class="btn ghost small pv" type="button" data-play="seg">▶</button> 구간 듣기':''}</p>
-      <p><button class="link" type="button" data-find="${i}">다른 녹음 찾기</button></p><div class="found"></div></div>`; }).join('')}</div>`;
+      <p><button class="link" type="button" data-find="${i}">다른 녹음 찾기</button> <input class="qin" type="text" placeholder="검색어(영문 권장)" value="${esc(searchQueries(c,s)[0]||'')}" style="width:55%;padding:4px 8px"></p><div class="found"></div></div>`; }).join('')}</div>`;
   box.querySelectorAll('.arow').forEach(row=>{
     const i=+row.dataset.i;
     row.querySelectorAll('.sec-n').forEach(inp=>inp.onchange=()=>{ const c2=readCardBox(); if(!c2) return; const v=inp.value===''?null:Math.max(0,+inp.value); if(v==null) delete c2.sections[i][inp.dataset.k]; else c2.sections[i][inp.dataset.k]=v; writeCardBox(c2); });
@@ -2609,9 +2624,13 @@ async function audioCheck(){
     row.querySelector('[data-find]').onclick=async()=>{
       const f=row.querySelector('.found'); f.innerHTML='<p class="hint">찾는 중…</p>';
       let res=[];
-      try{ res=await commonsSearch(q||c.id); }catch(e){ f.innerHTML='<p class="err">검색하지 못했어요.</p>'; return; }
-      if(!res.length){ f.innerHTML='<p class="hint">찾은 녹음이 없어요.</p>'; return; }
-      f.innerHTML=res.map((p,k)=>`<div class="cand"><button class="btn ghost small pv" type="button" data-k="${k}">▶</button> <span>${esc(p.title.replace(/^File:/,''))}</span> <span class="hint">${esc(plainMeta(p,'Artist'))} · ${esc(plainMeta(p,'LicenseShortName'))}</span> <button class="btn small" type="button" data-use="${k}">이것으로</button></div>`).join('');
+      const typed=row.querySelector('.qin').value.trim(), c0=readCardBox()||c;
+      const qs=typed?[typed].concat(searchQueries(c0,c0.sections[i]).filter(x=>x!==typed)):searchQueries(c0,c0.sections[i]).concat([c.id]);
+      let used='';
+      try{ const r0=await commonsSearchAny(qs); res=r0.res; used=r0.q; }catch(e){ f.innerHTML='<p class="err">검색하지 못했어요.</p>'; return; }
+      if(!res.length){ f.innerHTML='<p class="hint">찾은 녹음이 없어요. 위 칸에 영문 검색어(예: Vivaldi Spring)를 넣고 다시 눌러 보세요.</p>'; return; }
+      f.innerHTML='<p class="hint">검색어: '+esc(used)+'</p>';
+      f.innerHTML+=res.map((p,k)=>`<div class="cand"><button class="btn ghost small pv" type="button" data-k="${k}">▶</button> <span>${esc(p.title.replace(/^File:/,''))}</span> <span class="hint">${esc(plainMeta(p,'Artist'))} · ${esc(plainMeta(p,'LicenseShortName'))}</span> <button class="btn small" type="button" data-use="${k}">이것으로</button></div>`).join('');
       f.querySelectorAll('[data-k]').forEach(b=>b.onclick=()=>{ const p=res[+b.dataset.k]; previewPlay(commonsUrls(p.title),0,40,b); });
       f.querySelectorAll('[data-use]').forEach(b=>b.onclick=()=>{ const p=res[+b.dataset.use], c2=readCardBox(); c2.sections[i].commons=p.title.replace(/^File:/,'').replace(/ /g,'_'); const lic=plainMeta(p,'LicenseShortName'), art=plainMeta(p,'Artist'); c2.credit=`음원: ${art||'작자 미상'}, ${lic||'라이선스 확인 필요'}, Wikimedia Commons`; writeCardBox(c2); toast('녹음을 바꿨어요. 구간 시작·끝을 다시 맞춰 주세요.'); audioCheck(); });
     };
