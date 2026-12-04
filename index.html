@@ -6,7 +6,7 @@
 <meta name="referrer" content="no-referrer">
 <title>음악감상멘토 클라라</title>
 <style>
-:root{--bg:#f6f3ee;--card:#fff;--ink:#2b2622;--mute:#7a7068;--line:#e6dfd6;--acc:#5b4bb7;--acc2:#ece8fb;--me:#5b4bb7;--ok:#2e7d4f;--warn:#b5562a}
+:root{--bg:#f7f4fb;--card:#fff;--ink:#2b2622;--mute:#7a7068;--line:#e6dfd6;--acc:#6b4fc4;--acc2:#efeaff;--me:#6b4fc4;--ok:#2e7d4f;--warn:#b5562a}
 *{box-sizing:border-box}
 html,body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 -apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",sans-serif;-webkit-text-size-adjust:100%}
 #app{max-width:720px;margin:0 auto;padding:12px 14px 220px}
@@ -62,6 +62,45 @@ summary{cursor:pointer;margin:.6em 0}
 #toast.on{transform:translate(-50%,0)}
 #qrfull{position:fixed;inset:0;z-index:30;background:rgba(255,255,255,.98);display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:20px}
 .qrbox{width:min(80vmin,560px)}.qrbox svg{width:100%;height:auto}
+
+/* ---- 비주얼노벨 학생 화면 ---- */
+:root{--vh:100vh}@supports(height:100dvh){:root{--vh:100dvh}}
+body.vn{background:#1d1640;overflow:hidden}
+body.vn #app{max-width:none;padding:0}
+#stage{position:fixed;inset:0;z-index:0;overflow:hidden;background:#2a2150}
+#bg{position:absolute;inset:0;background:url(img/bg.jpg) center/cover no-repeat,
+ radial-gradient(circle at 18% 16%,rgba(255,214,170,.5) 0 7%,transparent 8%),
+ radial-gradient(circle at 80% 28%,rgba(255,190,220,.32) 0 11%,transparent 12%),
+ radial-gradient(circle at 58% 10%,rgba(255,255,255,.22) 0 3.5%,transparent 4.5%),
+ linear-gradient(180deg,#2a2150 0%,#5a4799 42%,#c77fa6 78%,#f3b99d 100%)}
+#stage::after{content:"";position:absolute;inset:0;background:radial-gradient(ellipse at 50% 40%,transparent 50%,rgba(10,6,30,.45))}
+#sprite{position:fixed;left:0;right:0;top:var(--plh,0px);bottom:calc(var(--dockh,0px) + var(--boxh,0px) - 14px);display:flex;align-items:flex-end;justify-content:center;pointer-events:none;z-index:2}
+#spr{max-height:100%;max-width:min(92vw,520px);object-fit:contain;filter:drop-shadow(0 8px 18px rgba(0,0,0,.35))}
+#spr.in{animation:sprin .4s ease-out,sprfloat 5s ease-in-out .4s infinite}
+@keyframes sprin{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
+@keyframes sprfloat{50%{transform:translateY(-4px)}}
+#vn{position:fixed;left:50%;transform:translateX(-50%);bottom:var(--dockh,0px);margin-bottom:8px;width:min(720px,calc(100% - 20px));z-index:4;background:rgba(255,252,255,.92);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);border:1px solid rgba(255,255,255,.75);border-radius:18px;box-shadow:0 8px 30px rgba(20,10,50,.35);padding:22px 16px 12px}
+#vnname{position:absolute;left:14px;top:-15px;background:linear-gradient(135deg,#8a63d8,#d368a8);color:#fff;font-weight:800;padding:3px 16px;border-radius:14px;font-size:.92rem;letter-spacing:.04em;box-shadow:0 3px 10px rgba(80,30,120,.35)}
+#vnbody{max-height:min(34vh,calc(var(--vh) - var(--dockh,0px) - var(--plh,0px) - 130px));overflow:auto;line-height:1.75;word-break:keep-all;overflow-wrap:anywhere;cursor:pointer}
+#vn.big #vnbody{max-height:calc(var(--vh) - var(--dockh,0px) - var(--plh,0px) - 90px);cursor:auto}
+.vnl{margin:0 0 .5em;animation:vnin .3s ease-out}@keyframes vnin{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
+.vnme{color:#6b4fc4;font-size:.9rem;border-left:3px solid #c9b8f2;padding:1px 0 1px 8px;margin-bottom:.6em}
+#logbtn{position:absolute;right:10px;top:-14px;border:0;background:rgba(40,28,80,.82);color:#fff;border-radius:14px;padding:3px 12px;font:inherit;font-size:.8rem;cursor:pointer}
+#logov{position:fixed;inset:0;z-index:25;background:rgba(20,14,48,.93);overflow:auto;padding:16px 12px 40px}
+#logov .in{max-width:720px;margin:0 auto;display:flex;flex-direction:column;gap:10px}
+#logov h2{color:#fff}#logov .msg{max-width:92%}
+body.vn #player{position:fixed;left:0;right:0;top:0;z-index:5;background:rgba(24,16,56,.55);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);border-bottom:1px solid rgba(255,255,255,.15);padding:8px 10px 6px}
+body.vn #player>*{max-width:720px;margin-left:auto;margin-right:auto}
+body.vn .credit{color:#d9cdf5}
+body.vn #guardchip{bottom:calc(var(--dockh,0px) + var(--boxh,0px) + 14px)}
+body.vn #dock{background:rgba(28,20,62,.66);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);border-top:1px solid rgba(255,255,255,.18)}
+body.vn #dock .opt{background:rgba(255,255,255,.94);border:1px solid #fff;box-shadow:0 2px 8px rgba(0,0,0,.18);border-radius:14px;padding:8px 14px}
+body.vn #dock .opt:active{background:#efe6ff}
+body.vn #dock .link,body.vn #dock .hint{color:#eadfff}
+body.vn #dock .warn{color:#ffd9c2}body.vn #dock .ok{color:#c9f3d8}
+body.vn #dock .btn{background:linear-gradient(135deg,#8a63d8,#c562a8)}
+body.vn #dock .btn:disabled{opacity:.45}
+body.vn #dock textarea,body.vn #dock input{border-color:transparent;box-shadow:0 2px 8px rgba(0,0,0,.18)}
 </style>
 </head>
 <body>
@@ -2319,6 +2358,9 @@ const STEP_OPT_COUNT={4:6,5:6,6:6,7:4};
 const $=(s,r=document)=>r.querySelector(s);
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const P=new URLSearchParams(location.search);
+/* 말투: 기본은 활동판(다정하게 이끄는 말투), 주소에 m=e가 있으면 평가판(담백한 말투) */
+const EXAM=P.get('m')==='e';
+const T=(e,a)=>EXAM?e:a;
 const lsGet=k=>{try{return JSON.parse(localStorage.getItem(k));}catch(e){return null;}};
 const lsSet=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v));}catch(e){}};
 const lsDel=k=>{try{localStorage.removeItem(k);}catch(e){}};
@@ -2439,6 +2481,10 @@ const S2_OPTS=['쓸쓸함','설렘','불안','평온','분노','그리움','기�
 const S2_MORE=['긴장','슬픔','신비로움','웅장함','장난스러움','희망','외로움'];
 const S8_STYLES=['실사 영화','광고','애니메이션','뮤직비디오','게임 장면','기타'];
 const ACK=['알겠어요.','적어 두었어요.','기록해 두었어요.','네, 받았어요.'];
+/* 활동판: 느낌을 묻는 단계 / 문제 단계 (정답·칭찬을 암시하지 않는다) */
+const ACK_A=['음… 그렇게 들렸군요. 저, 조금 궁금해졌어요.','그 말, 제가 잘 간직해 둘게요. 우리 둘만의 비밀로요.','오, 그런 귀를 가졌군요. 더 듣고 싶어지네요.','네, 잘 받았어요. 다음 이야기도 기대돼요.'];
+const ACK_Q=['네, 받았어요. 정답은 아직 비밀이에요. 후후.','체크 완료! 계속 제 옆에 있어 줄래요?','알겠어요. 저는 표정 관리 중이에요.','기억해 둘게요. 자, 다음으로 가요.'];
+const LEAD_Q=['자, 이번엔 귀를 조금만 더 기울여 볼까요?','한 걸음만 더 들어가 봐요. 제가 옆에 있을게요.','이번에는 소리 그 자체를 들여다봐요.','거의 다 왔어요. 조금만 더 같이 가요.'];
 
 /* ---------- 아이폰 무음(벨소리 스위치)에서도 소리 나게 ---------- */
 /* Web Audio는 무음 스위치에 막히므로 쓰지 않고 <audio> 요소로만 재생한다.
@@ -2494,6 +2540,8 @@ function renderSetup(app){
     <h2>3. 활동 설정</h2>
     <label class="lbl">제한 시간 (분, 0이면 제한 없음)</label>
     <input id="tmin" type="number" min="0" max="120" value="${saved.t!=null?saved.t:25}">
+    <label class="lbl">클라라 말투</label>
+    <select id="mode"><option value="a">활동판 — 다정하게 이끌어 주는 말투</option><option value="e" ${saved.mode==='e'?'selected':''}>평가판 — 담백하고 간결한 말투</option></select>
   </section>
   <p class="center"><button class="btn big" id="make" type="button">학생 링크 만들기</button></p>
   <section class="card" id="out" hidden></section>`;
@@ -2520,13 +2568,14 @@ function renderSetup(app){
   if($('#pasteF')) $('#pasteF').onclick=pasteF;
   if($('#mkCopy')) $('#mkCopy').addEventListener('click',()=>{ renderSetup.waiting=true; });
   document.addEventListener('visibilitychange',()=>{ if(!document.hidden&&renderSetup.waiting&&$('#pasteF')&&!parseForm($('#fUrl').value)){ $('#pasteF').classList.add('pulse'); $('#pasteF').scrollIntoView({block:'center',behavior:'smooth'}); toast('새 폼 주소를 복사했다면 [복사한 주소 붙여넣기]를 누르세요.'); } });
-  const persist=()=>{ const cmEl=document.querySelector('input[name=cm]:checked'); lsSet('clara-setup',{f:$('#fUrl').value.trim(),cm:cmEl?cmEl.value:'lib',card:$('#cardIn').value,t:parseInt($('#tmin').value,10)||0}); };
-  ['fUrl','cardIn','tmin'].forEach(i=>$('#'+i).addEventListener('input',persist));
+  const persist=()=>{ const cmEl=document.querySelector('input[name=cm]:checked'); lsSet('clara-setup',{f:$('#fUrl').value.trim(),cm:cmEl?cmEl.value:'lib',card:$('#cardIn').value,t:parseInt($('#tmin').value,10)||0,mode:$('#mode').value}); };
+  ['fUrl','cardIn','tmin','mode'].forEach(i=>$('#'+i).addEventListener('input',persist));
+  $('#mode').addEventListener('change',persist);
   document.querySelectorAll('input[name=cm]').forEach(r=>r.addEventListener('change',persist));
   $('#make').onclick=async()=>{
     const out=$('#out'); out.hidden=false;
     const fRaw=$('#fUrl').value.trim(), f=parseForm(fRaw), cm=document.querySelector('input[name=cm]:checked').value, t=Math.max(0,Math.min(120,parseInt($('#tmin').value,10)||0));
-    lsSet('clara-setup',{f:fRaw,cm,card:$('#cardIn').value,t});
+    const mode=$('#mode').value; lsSet('clara-setup',{f:fRaw,cm,card:$('#cardIn').value,t,mode});
     const p=new URLSearchParams();
     let full=null;
     if(cm==='lib'){ p.set('k',$('#lib').value); }
@@ -2538,6 +2587,7 @@ function renderSetup(app){
     }
     if(f){ p.set('f',f.id); const en=f.entry; if(en&&!(ENTRY_DEFAULT&&en.sid===ENTRY_DEFAULT.sid&&en.nm===ENTRY_DEFAULT.nm&&en.data===ENTRY_DEFAULT.data)) p.set('e',[en.sid,en.nm,en.data].join('.')); }
     if(t) p.set('t',t);
+    if(mode==='e') p.set('m','e');
     const base=location.href.split(/[?#]/)[0];
     const link=base+'?'+p.toString();
     const ready=f&&(f.entry||ENTRY_DEFAULT);
@@ -2776,42 +2826,118 @@ function stepLabel(id){
 function itemById(id){ return C.items.find(x=>x.id===id); }
 
 function renderStudentShell(app){
+  document.body.classList.add('vn');
   app.innerHTML=`
+  <div id="stage"><div id="bg"></div></div>
+  <div id="sprite"><img id="spr" alt=""></div>
   <div id="player" hidden></div>
   <div id="guardchip" hidden></div>
   <div id="timer" hidden></div>
-  <main id="chat" aria-live="polite"></main>
+  <main id="chat" hidden></main>
+  <section id="vn" aria-live="polite"><div id="vnname">클라라</div><button id="logbtn" type="button">📜 기록</button><div id="vnbody"></div></section>
   <div id="dock"></div>`;
+  $('#vnbody').addEventListener('click',vnTap);
+  $('#logbtn').onclick=openLog;
+  if('ResizeObserver' in window) new ResizeObserver(fitStage).observe($('#vn'));
+  setFace('smile'); fitStage();
   iosPlaybackSession();
 }
 function addMsg(who,html,opt){
   const d=document.createElement('div'); d.className='msg '+who;
   d.innerHTML=(opt&&opt.label?`<span class="steptag">${esc(opt.label)}</span>`:'')+html;
   $('#chat').appendChild(d);
-  requestAnimationFrame(()=>d.scrollIntoView({block:'end'}));
+  vnShow(who,html,opt&&opt.label);
   return d;
 }
+
+/* ---------- 비주얼노벨 무대 ---------- */
+const VN={me:'',q:[],busy:false,t:0,skip:null,instant:false};
+const PH_SVG='data:image/svg+xml;utf8,'+encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 520"><defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8d6fd6"/><stop offset="1" stop-color="#4b3896"/></linearGradient></defs><ellipse cx="180" cy="210" rx="90" ry="108" fill="#2e2150"/><path d="M30 520C30 400 90 360 180 350C270 360 330 400 330 520Z" fill="url(#g)"/><path d="M148 350L180 424L212 350Z" fill="#fff"/><rect x="162" y="290" width="36" height="64" rx="14" fill="#f3d2c2"/><ellipse cx="180" cy="222" rx="66" ry="80" fill="#f9e0d2"/><path d="M108 208C110 118 250 118 252 208C222 172 150 170 108 208Z" fill="#3b2a66"/><ellipse cx="154" cy="230" rx="7" ry="10" fill="#3b2a66"/><ellipse cx="206" cy="230" rx="7" ry="10" fill="#3b2a66"/><circle cx="152" cy="226" r="2.6" fill="#fff"/><circle cx="204" cy="226" r="2.6" fill="#fff"/><ellipse cx="136" cy="258" rx="12" ry="7" fill="#f4a6b8" opacity=".6"/><ellipse cx="224" cy="258" rx="12" ry="7" fill="#f4a6b8" opacity=".6"/><path d="M166 268Q180 282 194 268" stroke="#b4506b" stroke-width="4" fill="none" stroke-linecap="round"/><text x="272" y="150" font-size="46" fill="#ffe9a8">♪</text></svg>`);
+const imgCache={};
+function probe(u){ return imgCache[u]||(imgCache[u]=new Promise(r=>{ const im=new Image(); im.onload=()=>r(u); im.onerror=()=>r(null); im.src=u; })); }
+/* 표정 그림이 없으면 기본 그림(img/clara.png), 그것도 없으면 임시 그림 */
+async function setFace(n){
+  const u=(await probe('img/clara_'+n+'.png'))||(await probe('img/clara.png'))||PH_SVG;
+  const s=$('#spr'); if(!s) return;
+  if(s.getAttribute('src')!==u){ s.classList.remove('in'); s.src=u; void s.offsetWidth; s.classList.add('in'); }
+  fitStage();
+}
+function fitStage(){
+  const sp=$('#sprite'); if(!sp) return;
+  const pl=$('#player'), v=$('#vn'), root=document.documentElement.style;
+  root.setProperty('--plh',(pl&&!pl.hidden?pl.offsetHeight:0)+'px');
+  if(v) root.setProperty('--boxh',(v.offsetHeight+8)+'px');
+  const s=$('#spr'); if(s) s.style.visibility=sp.clientHeight<110?'hidden':'visible';
+}
+function typeIn(el,cb){
+  const nodes=[], w=document.createTreeWalker(el,NodeFilter.SHOW_TEXT);
+  while(w.nextNode()) nodes.push(w.currentNode);
+  const full=nodes.map(n=>n.nodeValue); nodes.forEach(n=>n.nodeValue='');
+  let i=0,k=0; const b=$('#vnbody');
+  const iv=setInterval(()=>{
+    for(let c=0;c<2&&i<nodes.length;c++){ k++; nodes[i].nodeValue=full[i].slice(0,k); if(k>=full[i].length){ i++; k=0; } }
+    if(b) b.scrollTop=b.scrollHeight;
+    if(i>=nodes.length) done();
+  },26);
+  const done=()=>{ clearInterval(iv); nodes.forEach((n,j)=>n.nodeValue=full[j]); VN.skip=null; if(b) b.scrollTop=b.scrollHeight; if(cb) cb(); };
+  VN.skip=done;
+}
+/* 클라라의 말은 한 쪽씩(페이지) 차례로 나온다. 상자를 누르면 글자가 한꺼번에 나오고, 한 번 더 누르면 다음 쪽으로 넘어간다. */
+function vnShow(who,html,label){
+  if(!$('#vnbody')) return;
+  if(who==='me'){ VN.me=html; VN.q=[]; if(VN.skip) VN.skip(); return; } /* 학생이 답했으면 밀린 말은 건너뛴다(기록에는 남음) */
+  const m={html,label,me:VN.me}; VN.me='';
+  if(VN.instant){ vnPage(m,true); return; }
+  VN.q.push(m); vnPump();
+}
+function vnPump(){
+  if(VN.busy||!VN.q.length) return;
+  VN.busy=true; const m=VN.q.shift();
+  vnPage(m,false,()=>{ VN.t=setTimeout(()=>{ VN.t=0; VN.busy=false; vnPump(); },VN.q.length?800:0); });
+}
+function vnPage(m,instant,cb){
+  const b=$('#vnbody'); if(!b) return;
+  const big=m.html.indexOf('class="final"')>=0;
+  $('#vn').classList.toggle('big',big);
+  b.innerHTML=(m.me&&!big)?`<div class="vnme">${m.me}</div>`:'';
+  const p=document.createElement('div'); p.className='vnl';
+  p.innerHTML=(m.label?`<span class="steptag">${esc(m.label)}</span>`:'')+m.html;
+  b.appendChild(p);
+  if(instant||big){ b.scrollTop=big?0:b.scrollHeight; if(cb) cb(); } else typeIn(p,cb);
+  fitStage();
+}
+function vnTap(){
+  if(VN.skip){ VN.skip(); return; }
+  if(VN.t){ clearTimeout(VN.t); VN.t=0; VN.busy=false; vnPump(); }
+}
+function openLog(){
+  const o=document.createElement('div'); o.id='logov';
+  o.innerHTML=`<div class="in"><h2>📜 지난 이야기</h2>${$('#chat').innerHTML}<p class="center"><button class="btn" type="button" id="lgx">닫기</button></p></div>`;
+  document.body.appendChild(o); o.scrollTop=o.scrollHeight;
+  o.addEventListener('click',e=>{ if(e.target.id==='lgx'||e.target===o) o.remove(); });
+}
+const FACE={id:'smile',listen:'smile',s1:'think',s2:'smile',s3pick:'think',s3why:'think',s8style:'wink',s8:'smile',s9:'smile',done:'smile'};
 function say(html,label,keep){ addMsg('clara',html,{label}); if(keep!==false){ St.log.push({w:'c',h:html,l:label||''}); save(); } }
 function me(text){ addMsg('me',esc(text)); St.log.push({w:'m',h:esc(text)}); save(); }
-function replayLog(){ St.log.forEach(m=>addMsg(m.w==='c'?'clara':'me',m.h,{label:m.l})); renderPlayer(); }
+function replayLog(){ VN.instant=true; St.log.forEach(m=>addMsg(m.w==='c'?'clara':'me',m.h,{label:m.l})); VN.instant=false; renderPlayer(); }
 function next(){ St.si++; save(); runStep(); }
-function ack(){ return ACK[(St.si+St.seed)%ACK.length]; }
+function ack(q){ const L=EXAM?ACK:(q?ACK_Q:ACK_A); return L[(St.si+St.seed)%L.length]; }
 function meaningful(s){ return /[가-힣ㄱ-ㅎㅏ-ㅣA-Za-z0-9]/.test(String(s||'')); }
 function len(s){ return String(s||'').replace(/\s/g,'').length; }
 
 /* ---------- 입력 도크 ---------- */
-function fitDock(scroll){ const d=$('#dock'); if(!d) return; document.documentElement.style.setProperty('--dockh',(d.offsetHeight||0)+'px'); if(scroll){ const go=()=>{ const last=$('#chat')&&$('#chat').lastElementChild; if(last) last.scrollIntoView({block:'end'}); }; go(); requestAnimationFrame(()=>requestAnimationFrame(go)); } }
+function fitDock(scroll){ const d=$('#dock'); if(!d) return; document.documentElement.style.setProperty('--dockh',(d.offsetHeight||0)+'px'); fitStage(); if(scroll){ const go=()=>{ const last=$('#chat')&&$('#chat').lastElementChild; if(last) last.scrollIntoView({block:'end'}); }; go(); requestAnimationFrame(()=>requestAnimationFrame(go)); } }
 function dock(html){ const d=$('#dock'); d.innerHTML=html; fitDock(true); if('ResizeObserver' in window&&dock.el!==d){ if(dock.ro) dock.ro.disconnect(); dock.ro=new ResizeObserver(()=>fitDock(false)); dock.ro.observe(d); dock.el=d; } return d; }
 function askText(opts){
   /* opts: {ph, min, rows, onDone(text), easy, extra} */
-  const d=dock(`<div class="inrow"><textarea id="ta" rows="${opts.rows||2}" placeholder="${esc(opts.ph||'여기에 써 주세요')}"></textarea><button class="btn send" id="sendT" type="button">보내기</button></div>
+  const d=dock(`<div class="inrow"><textarea id="ta" rows="${opts.rows||2}" placeholder="${esc(opts.ph||T('여기에 써 주세요','여기에 살짝 적어 주세요'))}"></textarea><button class="btn send" id="sendT" type="button">보내기</button></div>
     <div class="row sm">${opts.easy?'<button class="link" id="easyB" type="button">잘 모르겠어요</button>':''}${opts.extra||''}</div>`);
   const ta=$('#ta',d);
   ta.addEventListener('paste',()=>{ St.g.ps++; save(); });
   const send=()=>{
     const v=ta.value.trim();
-    if(!v||!meaningful(v)){ say('답이 비어 있어요. 떠오르는 대로 직접 적어 주세요.'); ta.focus(); return; }
-    if(opts.min&&len(v)<opts.min){ say(`조금만 더 자세히 적어 주세요. (${opts.min}글자 이상)`); ta.focus(); return; }
+    if(!v||!meaningful(v)){ say(T('답이 비어 있어요. 떠오르는 대로 직접 적어 주세요.','어라, 비어 있어요. 떠오르는 대로 적어 주세요. 기다릴게요.')); ta.focus(); return; }
+    if(opts.min&&len(v)<opts.min){ say(T(`조금만 더 자세히 적어 주세요. (${opts.min}글자 이상)`,`조금만 더 들려 줄래요? (${opts.min}글자 이상이면 돼요)`)); ta.focus(); return; }
     opts.onDone(v);
   };
   $('#sendT',d).onclick=send;
@@ -2828,10 +2954,10 @@ function askChoice(o){
       <div class="row sm">${o.easy?'<button class="link" id="easyB" type="button">잘 모르겠어요</button>':''}${o.more&&o.more.length&&shown.length<o.opts.length+o.more.length?'<button class="link" id="moreB" type="button">더보기</button>':''}</div>`);
     d.querySelectorAll('.opt').forEach(b=>b.onclick=()=>o.onDone(shown[+b.dataset.i],{picked:true}));
     if(o.free){ const ta=$('#ta',d); ta.addEventListener('paste',()=>{St.g.ps++;save();});
-      const send=()=>{ const v=ta.value.trim(); if(!v||!meaningful(v)){ say('답이 비어 있어요. 보기에서 고르거나 직접 적어 주세요.'); return; } o.onDone(v,{picked:false}); };
+      const send=()=>{ const v=ta.value.trim(); if(!v||!meaningful(v)){ say(T('답이 비어 있어요. 보기에서 고르거나 직접 적어 주세요.','비어 있어요. 보기에서 골라도, 직접 써도 좋아요.')); return; } o.onDone(v,{picked:false}); };
       $('#sendT',d).onclick=send; ta.addEventListener('keydown',e=>{ if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();send();} }); }
     if(o.easy) $('#easyB',d).onclick=()=>{ me('잘 모르겠어요'); say(o.easy); };
-    const mb=$('#moreB',d); if(mb) mb.onclick=()=>{ me('더보기'); shown=o.opts.concat(o.more); say(`보기를 ${o.opts.length+1}번부터 더 보여 줄게요.`); draw(); };
+    const mb=$('#moreB',d); if(mb) mb.onclick=()=>{ me('더보기'); shown=o.opts.concat(o.more); say(T(`보기를 ${o.opts.length+1}번부터 더 보여 줄게요.`,`보기를 더 꺼내 올게요. ${o.opts.length+1}번부터 이어져요.`)); draw(); };
   };
   draw();
 }
@@ -2842,8 +2968,9 @@ function runStep(){
   const nm=St.a.nm||'';
   const fresh=St.asked!==St.si; St.asked=St.si; save();
   const Q=(h,l)=>{ if(fresh) say(h,l); };
+  if(fresh) setFace(id.startsWith('it:')?'normal':(FACE[id]||'normal'));
   if(id==='id'){
-    Q('학번과 이름을 입력하세요.');
+    Q(T('학번과 이름을 입력하세요.','처음 뵙겠어요. 저는 클라라예요. 🎹<br>오늘 함께 음악을 들을 분의 학번과 이름을 알려 주세요. 이름은 제가 소중히 불러 드릴게요.'));
     dock(`<div class="idrow"><input id="sid" inputmode="numeric" maxlength="10" placeholder="학번 (예: 20301)" autocomplete="off"><input id="snm" maxlength="20" placeholder="이름" autocomplete="off"><button class="btn send" id="go" type="button">확인</button></div>`);
     $('#go').onclick=()=>{
       const sid=$('#sid').value.trim(), snm=$('#snm').value.trim();
@@ -2856,65 +2983,67 @@ function runStep(){
   }
   if(id==='listen'){
     const multi=C.sections.length>1;
-    Q(`안녕하세요, ${esc(nm)} 학생. 저는 오늘 함께 음악을 들을 클라라예요. 🎹<br>정답을 맞히는 시간이 아니라, 들은 그대로를 이야기하는 시간이에요.`);
-    Q(`${C.show&&C.info?`오늘 들을 곡: <b>${esc(C.info.composer||'')} ${esc(C.info.piece||'')}</b><br>`:''}${multi?`음악이 ${C.sections.map(s=>s.m).join('·')} ${C.sections.length}부분으로 나뉘어 있어요. `:''}먼저 위의 재생 버튼을 눌러 ${multi?'모든 부분을':'음악을'} 끝까지 들어 보세요. 질문에 답하는 동안에도 몇 번이든 다시 들을 수 있어요.`);
+    Q(T(`안녕하세요, ${esc(nm)} 학생. 저는 오늘 함께 음악을 들을 클라라예요. 🎹<br>정답을 맞히는 시간이 아니라, 들은 그대로를 이야기하는 시간이에요.`,
+        `어서 와요, ${esc(nm)}님. 기다리고 있었어요. 🎹<br>오늘은 정답을 맞히는 시간이 아니에요. 들은 그대로, 느낀 그대로를 저한테만 살짝 들려주는 시간이에요. 제가 옆에서 천천히 이끌어 드릴게요.`));
+    Q(`${C.show&&C.info?`오늘 들을 곡: <b>${esc(C.info.composer||'')} ${esc(C.info.piece||'')}</b><br>`:''}${multi?`음악이 ${C.sections.map(s=>s.m).join('·')} ${C.sections.length}부분으로 나뉘어 있어요. `:''}${T(`먼저 위의 재생 버튼을 눌러 ${multi?'모든 부분을':'음악을'} 끝까지 들어 보세요. 질문에 답하는 동안에도 몇 번이든 다시 들을 수 있어요.`,
+      `먼저 위의 재생 버튼을 눌러 ${multi?'모든 부분을':'음악을'} 끝까지 들어 봐요. 눈을 감고 들으면 더 좋아요. 다 듣고 나면… 그다음은 저한테 맡겨 주세요. 🌙<br><span class="hint">질문에 답하는 동안에도 몇 번이든 다시 들을 수 있어요.</span>`)}`);
     renderPlayer();
     const upd=()=>{
       const ok=C.sections.every(s=>(St.plays[s.m]||{}).done);
-      dock(`<p class="center">${ok?'':'<span class="hint">모든 부분을 끝까지 들으면 시작할 수 있어요.</span><br>'}<button class="btn big" id="ready" type="button" ${ok?'':'disabled'}>다 들었어요</button></p>`);
+      dock(`<p class="center">${ok?'':`<span class="hint">${T('모든 부분을 끝까지 들으면 시작할 수 있어요.','끝까지 다 들으면, 그때 같이 시작해요.')}</span><br>`}<button class="btn big" id="ready" type="button" ${ok?'':'disabled'}>다 들었어요</button></p>`);
       if(ok) $('#ready').onclick=()=>{ me('다 들었어요'); next(); };
     };
     upd(); Player.onDone=upd; return;
   }
   Player.onDone=null;
   if(id==='s1'){
-    Q('이 음악을 손으로 만질 수 있다면, 온도와 느낌이 어떨까요? 보기에서 고르거나 직접 써도 돼요.','Step 1');
-    askChoice({opts:S1_OPTS,more:S1_MORE,free:true,easy:'쉽게 물어볼게요. 이 음악이 하나의 물건이라면 차가울까요, 따뜻할까요? 만졌을 때 부드러울까요, 거칠까요?',
+    Q(T('이 음악을 손으로 만질 수 있다면, 온도와 느낌이 어떨까요? 보기에서 고르거나 직접 써도 돼요.','자, 첫 번째예요. 이 음악을 손으로 만질 수 있다면… 어떤 온도, 어떤 감촉일까요? 느껴지는 대로 골라도, 직접 써도 돼요.'),'Step 1');
+    askChoice({opts:S1_OPTS,more:S1_MORE,free:true,easy:T('쉽게 물어볼게요. 이 음악이 하나의 물건이라면 차가울까요, 따뜻할까요? 만졌을 때 부드러울까요, 거칠까요?','어렵다면 제가 이끌어 드릴게요. 이 음악이 하나의 물건이라면 차가울까요, 따뜻할까요? 손끝에 닿으면 부드러울까요, 거칠까요?'),
       onDone:t=>{ St.a.s1=t; me(t); say(ack()); next(); }});
     return;
   }
   if(id==='s2'){
-    Q('이 음악의 느낌을 한 단어로 정한다면 무엇일까요? 보기에서 고르거나 직접 써도 돼요.','Step 2');
-    askChoice({opts:S2_OPTS,more:S2_MORE,free:true,easy:'쉽게 물어볼게요. 이 음악을 들을 때 어떤 기분이 드나요? 그 기분을 한 단어로 말해 보세요.',
+    Q(T('이 음악의 느낌을 한 단어로 정한다면 무엇일까요? 보기에서 고르거나 직접 써도 돼요.','다음은 한 단어예요. 이 음악을 한 단어로 붙잡는다면 뭐라고 부르고 싶어요? 저한테만 살짝 알려 주세요.'),'Step 2');
+    askChoice({opts:S2_OPTS,more:S2_MORE,free:true,easy:T('쉽게 물어볼게요. 이 음악을 들을 때 어떤 기분이 드나요? 그 기분을 한 단어로 말해 보세요.','그럼 이렇게 물어볼게요. 이 음악을 듣고 있으면 마음이 어느 쪽으로 기울어요? 그 기분을 한 단어로만요.'),
       onDone:t=>{ St.a.s2=t; me(t); say(ack()); next(); }});
     return;
   }
   if(id==='s3pick'){
-    Q('감정이 가장 강하게 느껴진 부분은 어디였나요?','Step 3');
-    askChoice({opts:momentOpts(),free:false,easy:'쉽게 물어볼게요. 음악을 들으면서 마음이 가장 크게 움직인 곳은 어느 부분이었나요?',
+    Q(T('감정이 가장 강하게 느껴진 부분은 어디였나요?','가장 마음이 흔들린 순간이 있었죠? 그게 어디였는지, 콕 집어서 알려 주세요.'),'Step 3');
+    askChoice({opts:momentOpts(),free:false,easy:T('쉽게 물어볼게요. 음악을 들으면서 마음이 가장 크게 움직인 곳은 어느 부분이었나요?','음악을 들으면서 가슴이 제일 크게 움직인 곳은 어디였어요? 떠오르는 곳 하나면 충분해요.'),
       onDone:t=>{ St.a.s3p=t; me(t); next(); }});
     return;
   }
   if(id==='s3why'){
-    Q('그 부분에서 그렇게 느낀 음악적인 이유를 써 주세요.','Step 3');
-    askText({min:5,rows:3,easy:'쉽게 물어볼게요. 그 부분에서 어떤 소리가 들려서 그런 느낌이 들었는지 써 주세요.',
+    Q(T('그 부분에서 그렇게 느낀 음악적인 이유를 써 주세요.',`그 순간, 왜 그렇게 느꼈을까요? 어떤 소리가 ${esc(nm)}님의 마음을 움직였는지, 음악 이야기로 들려 주세요.`),'Step 3');
+    askText({min:5,rows:3,easy:T('쉽게 물어볼게요. 그 부분에서 어떤 소리가 들려서 그런 느낌이 들었는지 써 주세요.','그럼 이렇게요. 그 부분에서 어떤 소리가 들렸나요? 큰 소리, 높은 소리, 느린 소리… 들린 그대로면 돼요.'),
       onDone:t=>{ St.a.s3w=t; me(t); say(ack()); next(); }});
     return;
   }
   if(id.startsWith('it:')){
     const it=itemById(id.slice(3)), opts=shuffled(it.opts,hashNum(it.id));
-    Q(esc(it.q),stepLabel(id));
-    askChoice({opts,free:false,easy:it.easy?('쉽게 물어볼게요. '+esc(it.easy)):'',
-      onDone:t=>{ (St.a.it=St.a.it||{})[it.id]=t; me(t); say(ack()); next(); }});
+    Q(EXAM?esc(it.q):LEAD_Q[(it.step+St.seed)%LEAD_Q.length]+'<br>'+esc(it.q),stepLabel(id));
+    askChoice({opts,free:false,easy:it.easy?(T('쉽게 물어볼게요. ','어렵게 느껴져요? 그럼 이렇게 물어볼게요. ')+esc(it.easy)):'',
+      onDone:t=>{ (St.a.it=St.a.it||{})[it.id]=t; me(t); say(ack(true)); next(); }});
     return;
   }
   if(id==='s8style'){
-    Q('이 음악이 어떤 장면의 배경음악으로 쓰인다면, 어떤 화면이 어울릴까요? 먼저 원하는 화면 스타일을 골라 주세요.','Step 8');
+    Q(T('이 음악이 어떤 장면의 배경음악으로 쓰인다면, 어떤 화면이 어울릴까요? 먼저 원하는 화면 스타일을 골라 주세요.','이제 상상력을 조금만 빌릴게요. 이 음악이 어떤 장면의 배경음악이라면… 먼저 화면 스타일부터 골라 볼래요?'),'Step 8');
     askChoice({opts:S8_STYLES,free:true,onDone:t=>{ St.a.s8s=t; me(t); next(); }});
     return;
   }
   if(id==='s8'){
-    Q(`${esc(St.a.s8s)} 장면으로 상상해 볼게요. 어떤 장소에서, 누가, 무엇을 하고 있나요? 떠오르는 장면을 자유롭게 써 주세요.`,'Step 8');
-    askText({min:5,rows:4,easy:'쉽게 물어볼게요. 이 음악이 나오는 영상을 본다면, 화면에 무엇이 보일 것 같나요?',
+    Q(T(`${esc(St.a.s8s)} 장면으로 상상해 볼게요. 어떤 장소에서, 누가, 무엇을 하고 있나요? 떠오르는 장면을 자유롭게 써 주세요.`,`${esc(St.a.s8s)} 장면이라… 같이 그 안으로 들어가 봐요. 어디에서, 누가, 무엇을 하고 있나요? 보이는 대로 들려 주세요.`),'Step 8');
+    askText({min:5,rows:4,easy:T('쉽게 물어볼게요. 이 음악이 나오는 영상을 본다면, 화면에 무엇이 보일 것 같나요?','그럼 이렇게요. 이 음악이 흐르는 영상을 본다면, 화면에 뭐가 보일 것 같아요?'),
       onDone:t=>{ St.a.s8=t; me(t); say(ack()); next(); }});
     return;
   }
   if(id==='s9'){
     const kw=[St.a.s1,St.a.s2,St.a.s3p,St.a.s8s].filter(Boolean);
-    Q(`지금까지 ${esc(nm)} 학생이 남긴 낱말들이에요.<div class="chips">${kw.map(k=>`<span class="chip">${esc(k)}</span>`).join('')}</div>이 낱말들을 바탕으로 나만의 감상평을 써 주세요.`,'Step 9');
+    Q(T(`지금까지 ${esc(nm)} 학생이 남긴 낱말들이에요.<div class="chips">${kw.map(k=>`<span class="chip">${esc(k)}</span>`).join('')}</div>이 낱말들을 바탕으로 나만의 감상평을 써 주세요.`,`지금까지 ${esc(nm)}님이 저에게 건네준 낱말들이에요.<div class="chips">${kw.map(k=>`<span class="chip">${esc(k)}</span>`).join('')}</div>이 낱말들을 엮어서, 마지막으로 ${esc(nm)}님만의 감상평을 들려 주세요. 기다릴게요.`),'Step 9');
     askText({rows:5,ph:'나만의 감상평',onDone:t=>{
       const refuse=len(t)<10&&/^(몰라|모르|글쎄|그냥|없|잘\s*모)/.test(t.replace(/\s/g,''));
-      if(refuse&&!St.a.s9re){ St.a.s9re=1; me(t); say('괜찮아요, 편하게 떠오르는 대로 한 문장이라도 적어 주세요.'); save(); return; }
+      if(refuse&&!St.a.s9re){ St.a.s9re=1; me(t); say(T('괜찮아요, 편하게 떠오르는 대로 한 문장이라도 적어 주세요.','괜찮아요, 부담 갖지 말아요. 한 문장이라도, 떠오르는 그대로면 충분해요.')); save(); return; }
       St.a.s9=refuse?'나만의 감각을 찾아가는 중':t; me(t); next();
     }});
     return;
@@ -2933,8 +3062,10 @@ function momentOpts(){
 const Player={el:{},cur:null,onDone:null,raf:0};
 function renderPlayer(){
   const p=$('#player'); p.hidden=false;
+  const tm=$('#timer'); /* innerHTML을 바꾸면 안에 있던 타이머가 지워지므로 먼저 붙잡아 둔다 */
   p.innerHTML=`<div class="pl">${C.sections.map(s=>`<button class="pbtn" type="button" data-m="${esc(s.m)}"><span class="pi">▶</span> ${esc(s.m)} <span class="pbar"><i></i></span><span class="pc"></span></button>`).join('')}</div>${C.credit?`<div class="credit">${esc(C.credit)}</div>`:''}`;
-  const tm=$('#timer'); if(tm) p.prepend(tm);
+  if(tm) p.prepend(tm);
+  fitStage();
   p.querySelectorAll('.pbtn').forEach(b=>b.onclick=()=>togglePlay(b.dataset.m));
   C.sections.forEach(s=>updBtn(s.m));
 }
@@ -3040,7 +3171,7 @@ async function finish(auto){
   if(St.sent){ showFinal(); return; }
   if(Timer.iv){ clearInterval(Timer.iv); Timer.iv=null; $('#timer').hidden=true; }
   stopAll(); guardStop();
-  if(auto) say('시간이 끝나서 지금까지 쓴 답을 제출할게요.');
+  if(auto) say(T('시간이 끝나서 지금까지 쓴 답을 제출할게요.','시간이 다 됐어요. 아쉽지만 지금까지의 이야기는 제가 선생님께 잘 전해 드릴게요.'));
   St.a.t1=Date.now(); St.auto=!!auto; save();
   dock('<p class="center hint">제출하는 중…</p>');
   const ok=await sendForm();
@@ -3049,7 +3180,7 @@ async function finish(auto){
 }
 function payload(){
   const a=St.a;
-  return {app:APP,card:C.id,sid:a.sid,nm:a.nm,t0:St.t0,t1:a.t1,auto:St.auto?1:0,
+  return {app:APP,card:C.id,sid:a.sid,nm:a.nm,mode:EXAM?'e':'a',t0:St.t0,t1:a.t1,auto:St.auto?1:0,
     s1:a.s1||'',s2:a.s2||'',s3p:a.s3p||'',s3w:a.s3w||'',it:a.it||{},s8s:a.s8s||'',s8:a.s8||'',s9:a.s9||'',
     g:St.g,plays:Object.fromEntries(Object.entries(St.plays).map(([k,v])=>[k,v.n||0]))};
 }
@@ -3064,7 +3195,7 @@ function showFinal(){
   const info=C.info?`${esc(C.info.composer||'')} ${esc(C.info.piece||'')}`:'오늘의 감상곡';
   const sense=[a.s1&&`이 음악을 만진다면 '${esc(a.s1)}'.`,a.s2&&`한 단어로는 '${esc(a.s2)}'.`,a.s3p&&`감정이 가장 강했던 곳은 ${esc(a.s3p)}${a.s3w?`, 그 이유는 "${esc(a.s3w)}"`:''}.`,a.s8&&`떠오른 장면(${esc(a.s8s||'')}): ${esc(a.s8)}`].filter(Boolean).join(' ');
   const other=C.sections.length>1?'다른 부분과 나란히 놓고':'처음과 끝을 나란히 놓고';
-  const comment=`${esc(a.nm)} 학생은 이 음악을 '${esc(a.s2||'…')}'(이)라는 낱말로 붙잡았어요. ${a.s3p?`${esc(a.s3p)}을(를) 고르고 그 까닭을 소리와 이어 적어 둔 것이 이 카드의 중심이에요.`:''} 다음에 다시 들을 때는 ${other} 들어 보세요. 같은 음악에서 또 다른 느낌을 발견할 수 있을 거예요.`;
+  const comment=`${esc(a.nm)}${T(' 학생은','님은')} 이 음악을 '${esc(a.s2||'…')}'(이)라는 낱말로 붙잡았어요. ${a.s3p?`${esc(a.s3p)}을(를) 고르고 그 까닭을 소리와 이어 적어 둔 것이 이 카드의 중심이에요.`:''} 다음에 다시 들을 때는 ${other} 들어 보세요. 같은 음악에서 또 다른 느낌을 발견할 수 있을 거예요.${T('',' 그때도 제가 여기서 기다릴게요. 🎹')}`;
   const html=`<div class="final">
     <h3>🎹 클라라의 음악 감상 카드</h3>
     <p><b>1. 곡 정보:</b> ${info} / 작성자: ${esc(a.sid)} ${esc(a.nm)}</p>
@@ -3074,7 +3205,7 @@ function showFinal(){
     <p><b>5. Clara's Comment:</b> ${comment}</p>
     <p class="hint">해설은 활동이 모두 끝난 뒤 선생님이 공개하면 볼 수 있어요.</p>
   </div>`;
-  if(!document.querySelector('.final')) addMsg('clara',html);
+  if(!document.querySelector('.final')){ addMsg('clara',html); setFace('smile'); }
   const status=!FORM?'<p class="warn center">미리보기 링크라서 선생님께 제출되지 않았어요.</p>':St.sent?'<p class="ok center">✅ 선생님께 제출했어요. 이 화면을 닫아도 돼요.</p>':'<p class="warn center">제출하지 못했어요. 인터넷 연결을 확인하고 다시 보내 주세요.</p><p class="center"><button class="btn" id="resend" type="button">다시 보내기</button></p>';
   dock(status);
   const r=$('#resend'); if(r) r.onclick=async()=>{ r.disabled=true; St.sent=await sendForm(); save(); showFinal(); };
