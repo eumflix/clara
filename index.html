@@ -3113,6 +3113,7 @@ function renderStudentShell(app){
   $('#logbtn').onclick=openLog;
   Voice.btn(); $('#sndbtn').onclick=()=>Voice.toggle();
   document.addEventListener('pointerdown',()=>Voice.unlock(),{capture:true});
+  Awake.start();
   if('ResizeObserver' in window) new ResizeObserver(fitStage).observe($('#vn'));
   setFace('smile'); fitStage();
   iosPlaybackSession();
@@ -3174,6 +3175,16 @@ function fitStage(){
   fitBoard();
   const s=$('#spr'), vd=$('#svid'); const vis=(LOOK==='helper'||sp.clientHeight>=110)?'visible':'hidden'; if(s) s.style.visibility=vis; if(vd) vd.style.visibility=vis;
 }
+/* ---------- 화면 켜짐 유지 ----------
+   음악을 듣는 동안 화면이 어두워지거나 꺼지지 않게 한다(Screen Wake Lock: 안드로이드 크롬·삼성 인터넷, 아이폰 iOS 16.4+).
+   다른 앱에 갔다 오면 풀리므로 돌아올 때 다시 건다. 지원하지 않는 브라우저에서는 조용히 넘어간다. */
+const Awake={lock:null,on:false,
+  async get(){ if(!this.on||this.lock||document.hidden||!('wakeLock' in navigator)) return; try{ this.lock=await navigator.wakeLock.request('screen'); this.lock.addEventListener('release',()=>{ this.lock=null; }); }catch(e){} },
+  start(){ if(this.on) return; this.on=true; this.get();
+    document.addEventListener('visibilitychange',()=>{ if(!document.hidden) this.get(); });
+    document.addEventListener('pointerdown',()=>this.get(),{capture:true}); },
+  stop(){ this.on=false; try{ this.lock&&this.lock.release(); }catch(e){} this.lock=null; }
+};
 /* ---------- 클라라 말소리 ----------
    타이핑할 때 작은 '톡' 소리(앱 안에서 만든 짧은 소리, 따로 파일 없음).
    감탄사: voice/표정_1.mp3 ~ voice/표정_3.mp3 (표정: normal·smile·point) 파일을 넣으면 표정이 바뀔 때 하나를 골라 들려준다. 없으면 조용히 넘어간다.
