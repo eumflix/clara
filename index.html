@@ -2470,7 +2470,7 @@ function renderSetup(app){
   <section class="card">
     <h2>1. 제출함 연결 (구글폼)</h2>
     <p class="hint">처음 한 번만 하면 됩니다.</p>
-    ${TEMPLATE_COPY_URL?`<ol class="steps"><li><a class="btn" id="mkCopy" href="${esc(TEMPLATE_COPY_URL)}" target="_blank" rel="noopener">내 제출함 만들기</a><br><span class="hint">새 탭에서 [사본 만들기]를 누르세요.</span></li>
+    ${TEMPLATE_COPY_URL?`<ol class="steps"><li><a class="btn" id="mkCopy" href="${esc(TEMPLATE_COPY_URL)}" target="clara-form" rel="noopener">내 제출함 만들기</a><br><span class="hint">새 탭에서 [사본 만들기]를 누르세요.</span></li>
       <li>새 폼이 열리면 <b>주소창의 주소를 복사</b>하고 이 탭으로 돌아오세요.<br><span class="hint">주소창 클릭 → Ctrl+C (휴대폰은 공유 → 링크 복사)</span></li>
       <li><button class="btn" id="pasteF" type="button">복사한 주소 붙여넣기</button></li></ol>`:`<p class="hint">제출함 폼 주소를 붙여넣어 주세요. 직접 만든 폼이면 '미리 채워진 링크'를 붙여넣어 주세요.</p><p><button class="btn ghost small" id="pasteF" type="button">복사한 주소 붙여넣기</button></p>`}
     <label class="lbl">내 폼 주소</label>
@@ -2482,7 +2482,7 @@ function renderSetup(app){
     <label class="radio"><input type="radio" name="cm" value="lib" ${saved.cm!=='paste'?'checked':''}> 준비된 카드에서 고르기</label>
     <select id="lib">${LIBRARY.map(l=>`<option value="${l.k}">${esc(l.name)}</option>`).join('')}</select>
     <label class="radio"><input type="radio" name="cm" value="paste" ${saved.cm==='paste'?'checked':''}> 새 곡 카드 생성</label>
-    ${CARD_MAKER_URL?`<p><a class="btn" href="${esc(CARD_MAKER_URL)}" target="_blank" rel="noopener">곡명 입력하기 (클로드 로그인 필수)</a></p><p class="hint">Claude에 로그인된 상태에서 열려요. 카드가 만들어지면 [클라라에서 링크 만들기]를 누르면 이 화면으로 돌아와요.</p>`:''}
+    ${CARD_MAKER_URL?`<p><a class="btn" href="${esc(CARD_MAKER_URL)}" target="clara-maker" rel="noopener">곡명 입력하기 (클로드 로그인 필수)</a></p><p class="hint">Claude에 로그인된 상태에서 열려요. 카드가 만들어지면 [클라라에서 링크 만들기]를 누르면 이 화면으로 돌아와요.</p>`:''}
     <details${CARD_MAKER_URL?'':' open'}><summary class="hint">카드를 직접 붙여넣기</summary>
     <textarea id="cardIn" rows="5" placeholder='{"v":1,"id":"...", ...}'>${esc(saved.card||'')}</textarea>
     <p><button class="btn ghost small" id="cpPrompt" type="button">카드 만들기 요청문 복사 (아무 AI에게 붙여넣기)</button> <button class="btn ghost small" id="chkA" type="button">음원 확인</button></p></details>
@@ -2500,7 +2500,16 @@ function renderSetup(app){
   $('#fUrl').oninput();
   $('#chkA').onclick=()=>audioCheck();
   const hm=location.hash.match(/^#card=([A-Za-z0-9_-]+)/);
-  if(hm){ unpack(hm[1]).then(c=>{ $('#cardIn').value=JSON.stringify(c,null,1); document.querySelector('input[name=cm][value=paste]').checked=true; $('#cardIn').closest('details').open=true; history.replaceState(null,'',location.pathname+location.search); toast('Claude가 만든 카드를 받았어요. 음원을 확인할게요.'); audioCheck(); $('#cMsg').scrollIntoView({block:'center'}); }).catch(()=>toast('카드를 읽지 못했어요.')); }
+  const receiveCard=c=>{ $('#cardIn').value=JSON.stringify(c,null,1); document.querySelector('input[name=cm][value=paste]').checked=true; $('#cardIn').closest('details').open=true; history.replaceState(null,'',location.pathname+location.search); persist(); toast('Claude가 만든 카드를 받았어요. 음원을 확인할게요.'); audioCheck(); $('#cMsg').scrollIntoView({block:'center'}); };
+  /* 카드 만들기에서 새 탭이 열려도, 이미 열린 클라라 설정 탭이 있으면 그쪽으로 카드를 넘기고 이 탭은 닫게 한다 */
+  const bc=('BroadcastChannel' in window)?new BroadcastChannel('clara-setup'):null;
+  if(bc&&!hm) bc.onmessage=e=>{ const m=e.data||{}; if(m.t==='card'&&m.h) unpack(m.h).then(c=>{ receiveCard(c); bc.postMessage({t:'ack'}); window.focus(); }).catch(()=>{}); };
+  if(hm){
+    const own=()=>unpack(hm[1]).then(receiveCard).catch(()=>toast('카드를 읽지 못했어요.'));
+    if(bc){ let acked=false; bc.onmessage=e=>{ if(e.data&&e.data.t==='ack') acked=true; }; bc.postMessage({t:'card',h:hm[1]});
+      setTimeout(()=>{ if(acked){ app.innerHTML='<section class="card"><h2>카드를 보냈어요</h2><p>이미 열려 있는 <b>클라라 설정 탭</b>으로 카드를 넘겼어요. 이 탭은 닫고 그 탭으로 돌아가세요.</p></section>'; try{ window.close(); }catch(e){} } else own(); },600); }
+    else own();
+  }
   const pasteF=async()=>{
     try{ const t=(await navigator.clipboard.readText()).trim(); if(!t||!parseForm(t)){ toast('복사한 내용이 폼 주소가 아니에요. 새 폼의 주소창 주소를 복사해 주세요.'); return; } $('#fUrl').value=t; $('#fUrl').oninput(); toast('폼 주소를 넣었어요.'); }
     catch(e){ $('#fUrl').focus(); toast('아래 칸을 누르고 붙여넣기(Ctrl+V) 해 주세요.'); }
@@ -2533,7 +2542,7 @@ function renderSetup(app){
     html+=`<h2>학생 링크</h2>
       ${ready?'':'<p class="warn">제출함이 연결되지 않아 <b>미리보기용</b> 링크입니다. 학생 답이 제출되지 않아요.</p>'}
       <textarea readonly rows="3" id="lnk">${esc(link)}</textarea>
-      <p class="row"><button class="btn" id="cpL" type="button">링크 복사</button><button class="btn" id="qrL" type="button">QR 코드</button><a class="btn ghost" id="opL" href="${esc(link)}" target="_blank" rel="noopener">미리보기 (새 탭)</a></p>
+      <p class="row"><button class="btn" id="cpL" type="button">링크 복사</button><button class="btn" id="qrL" type="button">QR 코드</button><a class="btn ghost" id="opL" href="${esc(link)}" target="clara-preview" rel="noopener">미리보기 (새 탭)</a></p>
       <p class="hint" id="lnH">${link.length>300?'링크를 짧게 줄이는 중…':'링크 길이 '+link.length+'자'}</p>`;
     if(full){
       const fullOk=checkCard(full,true).length===0;
