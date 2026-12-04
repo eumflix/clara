@@ -3115,7 +3115,7 @@ const Voice={
       const x=Math.sin(ph)+0.22*Math.sin(ph4)*Math.exp(-r*14); d.setInt16(44+i*2,Math.max(-1,Math.min(1,x*amp*env))*32767,true); }
     let s=''; const u=new Uint8Array(b); for(let i=0;i<u.length;i++) s+=String.fromCharCode(u[i]); return 'data:audio/wav;base64,'+btoa(s);
   },
-  fs:[1175,1047,988,880,784], /* 높은 음 → 낮은 음 */
+  fs:[587,622,659], /* 비슷한 높이 세 음을 고르게 섞는다 */
   init(){ if(this.pool.length) return;
     this.fs.forEach(f=>{ const set=[]; for(let j=0;j<2;j++){ const a=document.createElement('audio'); a.setAttribute('playsinline',''); a.preload='auto'; a.src=this.wav(f,70,0.13); set.push(a); } this.pool.push(set); }); },
   line(){ this.n=0; },
@@ -3124,8 +3124,8 @@ const Voice={
   busy(){ return typeof Player!=='undefined'&&Player.cur; },
   blip(ch){ if(!this.on||!this.ready||this.busy()||!/[^\s.,!?…~·:;()\[\]"'’”“-]/.test(ch||'')) return;
     const now=performance.now(); if(now-this.last<90) return; this.last=now;
-    /* 한 문장 안에서 처음은 높고 갈수록 조금씩 낮아진다(말하듯), 약간의 흔들림 */
-    const step=Math.min(this.fs.length-1,Math.floor((this.n=(this.n||0)+1)/5)), j=Math.max(0,Math.min(this.fs.length-1,step+(Math.random()<.3?(Math.random()<.5?-1:1):0)));
+    /* 높낮이 흐름 없이 평이하게: 비슷한 세 음 중 하나를 고른다 */
+    const j=Math.floor(Math.random()*this.fs.length);
     const set=this.pool[j], a=set[(this.k=(this.k+1)%set.length)]; try{ a.currentTime=0; a.play().catch(()=>{}); }catch(e){} },
   async exclaim(face){ if(!this.on||!this.ready||this.busy()) return;
     const list=this.ex[face]||(this.ex[face]=(async()=>{ const out=[]; for(let i=1;i<=3;i++){ const u=`voice/${face}_${i}.mp3`; try{ const r=await fetch(u,{method:'HEAD'}); if(r.ok) out.push(u); else break; }catch(e){ break; } } return out; })());
