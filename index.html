@@ -79,6 +79,11 @@ body.vn #app{max-width:none;padding:0}
 #spr.in{animation:sprin .4s ease-out,sprfloat 5s ease-in-out .4s infinite}
 #sprite.photo{align-items:stretch}
 #sprite.photo #spr,#svid{width:100%;max-width:none;height:100%;object-fit:cover;object-position:50% 18%;-webkit-mask-image:linear-gradient(#000 82%,transparent);mask-image:linear-gradient(#000 82%,transparent)}
+body.helper #sprite{left:max(22px,calc(50% - 348px));right:auto;top:auto;width:84px;height:84px;bottom:calc(var(--dockh,0px) + var(--boxh,0px) - 30px);z-index:5;border-radius:50%;overflow:hidden;border:3px solid #fff;box-shadow:0 4px 14px rgba(20,10,50,.4);background:#d9cdf5;align-items:stretch;pointer-events:auto}
+body.helper #sprite #spr,body.helper #sprite #svid{width:100%;height:100%;max-width:none;object-fit:cover;object-position:50% 36%;-webkit-mask-image:none;mask-image:none;filter:none}
+body.helper #sprite.photo #spr,body.helper #sprite.photo #svid{object-position:50% 20%}
+body.helper #vnname{left:108px}
+body.helper #vn{padding-top:36px}
 #svid{display:block}#svid[hidden]{display:none}
 #sprite.photo #spr.in{animation:sprin .4s ease-out,breathe 6s ease-in-out .4s infinite;transform-origin:50% 100%}
 @keyframes breathe{50%{transform:scale(1.025) translateY(-4px)}}
@@ -2366,6 +2371,8 @@ const P=new URLSearchParams(location.search);
 /* 말투: 기본은 활동판(다정하게 이끄는 말투), 주소에 m=e가 있으면 평가판(담백한 말투) */
 const EXAM=P.get('m')==='e';
 const T=(e,a)=>EXAM?e:a;
+/* 클라라 배치: 기본은 대화창 위 작은 원형 초상(수업 도우미), 주소에 look=full이면 화면을 채우는 큰 그림 */
+const LOOK=P.get('look')==='full'?'full':'helper';
 const lsGet=k=>{try{return JSON.parse(localStorage.getItem(k));}catch(e){return null;}};
 const lsSet=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v));}catch(e){}};
 const lsDel=k=>{try{localStorage.removeItem(k);}catch(e){}};
@@ -2831,7 +2838,7 @@ function stepLabel(id){
 function itemById(id){ return C.items.find(x=>x.id===id); }
 
 function renderStudentShell(app){
-  document.body.classList.add('vn');
+  document.body.classList.add('vn',LOOK);
   app.innerHTML=`
   <div id="stage"><div id="bg"></div></div>
   <div id="sprite"><img id="spr" alt=""><video id="svid" muted loop playsinline autoplay preload="auto" hidden></video></div>
@@ -2883,7 +2890,7 @@ function fitStage(){
   const pl=$('#player'), v=$('#vn'), root=document.documentElement.style;
   root.setProperty('--plh',(pl&&!pl.hidden?pl.offsetHeight:0)+'px');
   if(v) root.setProperty('--boxh',(v.offsetHeight+8)+'px');
-  const s=$('#spr'), vd=$('#svid'); const vis=sp.clientHeight<110?'hidden':'visible'; if(s) s.style.visibility=vis; if(vd) vd.style.visibility=vis;
+  const s=$('#spr'), vd=$('#svid'); const vis=(LOOK==='helper'||sp.clientHeight>=110)?'visible':'hidden'; if(s) s.style.visibility=vis; if(vd) vd.style.visibility=vis;
 }
 function typeIn(el,cb){
   const nodes=[], w=document.createTreeWalker(el,NodeFilter.SHOW_TEXT);
