@@ -37,7 +37,8 @@ input[type=radio],input[type=checkbox]{width:auto;padding:0;margin:0 6px 0 0;ver
 #guardchip{position:fixed;left:10px;bottom:10px;z-index:9;background:#fff3ec;color:var(--warn);border:1px solid #f1c9b3;border-radius:20px;padding:3px 10px;font-size:.78rem}
 #timer{display:block;width:max-content;margin:0 0 6px auto;background:#fff;border:1px solid var(--line);border-radius:20px;padding:3px 12px;font-size:.85rem;font-weight:700}
 #timer.warn{color:#fff;background:var(--warn);border-color:var(--warn)}
-#chat{display:flex;flex-direction:column;gap:10px;padding-top:12px}
+html{scroll-padding-bottom:var(--dockh,0px)}
+#chat{display:flex;flex-direction:column;gap:10px;padding-top:12px;padding-bottom:calc(var(--dockh,0px) + 12px)}
 .msg{max-width:88%;padding:10px 14px;border-radius:16px;word-break:keep-all;overflow-wrap:anywhere}
 .msg.clara{align-self:flex-start;background:#fff;border:1px solid var(--line);border-top-left-radius:4px}
 .msg.me{align-self:flex-end;background:var(--me);color:#fff;border-top-right-radius:4px;white-space:pre-wrap}
@@ -2784,7 +2785,7 @@ function addMsg(who,html,opt){
   const d=document.createElement('div'); d.className='msg '+who;
   d.innerHTML=(opt&&opt.label?`<span class="steptag">${esc(opt.label)}</span>`:'')+html;
   $('#chat').appendChild(d);
-  requestAnimationFrame(()=>d.scrollIntoView({block:'end',behavior:'smooth'}));
+  requestAnimationFrame(()=>d.scrollIntoView({block:'end'}));
   return d;
 }
 function say(html,label,keep){ addMsg('clara',html,{label}); if(keep!==false){ St.log.push({w:'c',h:html,l:label||''}); save(); } }
@@ -2796,7 +2797,8 @@ function meaningful(s){ return /[가-힣ㄱ-ㅎㅏ-ㅣA-Za-z0-9]/.test(String(s|
 function len(s){ return String(s||'').replace(/\s/g,'').length; }
 
 /* ---------- 입력 도크 ---------- */
-function dock(html){ const d=$('#dock'); d.innerHTML=html; return d; }
+function fitDock(scroll){ const d=$('#dock'); if(!d) return; document.documentElement.style.setProperty('--dockh',(d.offsetHeight||0)+'px'); if(scroll){ const go=()=>{ const last=$('#chat')&&$('#chat').lastElementChild; if(last) last.scrollIntoView({block:'end'}); }; go(); requestAnimationFrame(()=>requestAnimationFrame(go)); } }
+function dock(html){ const d=$('#dock'); d.innerHTML=html; fitDock(true); if('ResizeObserver' in window&&dock.el!==d){ if(dock.ro) dock.ro.disconnect(); dock.ro=new ResizeObserver(()=>fitDock(false)); dock.ro.observe(d); dock.el=d; } return d; }
 function askText(opts){
   /* opts: {ph, min, rows, onDone(text), easy, extra} */
   const d=dock(`<div class="inrow"><textarea id="ta" rows="${opts.rows||2}" placeholder="${esc(opts.ph||'여기에 써 주세요')}"></textarea><button class="btn send" id="sendT" type="button">보내기</button></div>
