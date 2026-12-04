@@ -2921,7 +2921,11 @@ function tick(){
   const pos=a.currentTime;
   const btn=document.querySelector(`.pbtn[data-m="${CSS.escape(m)}"] .pbar i`);
   if(btn&&en>st) btn.style.width=Math.max(0,Math.min(100,(pos-st)/(en-st)*100))+'%';
-  if((en&&pos>=en-0.05)||a.ended){ (St.plays[m]=St.plays[m]||{n:0}).done=true; save(); stopAll(); if(Player.onDone) Player.onDone(); return; }
+  if((en&&pos>=en-0.05)||a.ended){
+    const pl=St.plays[m]=St.plays[m]||{n:0}, first=!pl.done; pl.done=true; save();
+    /* 한 부분만 있는 카드: 문제를 푸는 내내 끊기지 않도록 처음으로 돌아가 계속 이어서 들려준다(멈추려면 학생이 버튼을 누른다) */
+    if(C.sections.length===1){ try{ a.currentTime=st; }catch(e){} if(a.paused) a.play().catch(()=>{}); if(first&&Player.onDone) Player.onDone(); Player.raf=requestAnimationFrame(tick); return; }
+    stopAll(); if(Player.onDone) Player.onDone(); return; }
   Player.raf=requestAnimationFrame(tick);
 }
 function stopAll(){
