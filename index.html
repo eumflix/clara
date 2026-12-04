@@ -148,7 +148,8 @@ body.helper #vn{padding:24px 14px 12px calc(120px + 26px);min-height:calc(120px 
 body.helper #vnname{left:14px}
 @media (max-width:380px){ body.helper #sprite{--face:96px;--zoom:12px} body.helper #vn{padding-left:calc(96px + 22px);min-height:calc(96px + 36px)} }
 /* 원은 작게, 얼굴은 그대로: 그림을 원보다 크게 두고 가장자리를 잘라 낸다 */
-body.helper #sprite #spr,body.helper #sprite #svid{flex:0 0 auto;width:calc(100% + var(--zoom));height:calc(100% + var(--zoom));margin:calc(var(--zoom) / -2)}
+body.helper #sprite{--k:1.4;--fx:.45;--fy:.46;justify-content:flex-start}
+body.helper #sprite #spr,body.helper #sprite #svid{flex:0 0 auto;width:calc(var(--face) * var(--k));height:calc(var(--face) * var(--k));margin:0;margin-left:calc(var(--face) / 2 - var(--face) * var(--k) * var(--fx));margin-top:calc(var(--face) / 2 - var(--face) * var(--k) * var(--fy));align-self:flex-start;max-height:none;max-width:none}
 /* 다시 듣기 줄은 낮게 */
 body.vn #player{padding:5px 10px 4px}
 body.vn .pl{gap:5px}
@@ -2886,6 +2887,8 @@ function probeAudio(list,ms){
 /* 재생이 안 되거나 없는 파일이면 다른 녹음을 검색해, 실제로 재생되는 첫 후보로 자동 교체한다 */
 /* 녹음이 바뀌면 구간도 새 녹음 길이에 비례해 옮긴다(같은 곡·같은 악장의 다른 연주이면 대체로 맞는다). 이전 길이를 모르면 null */
 async function durationOf(name){ try{ const pg=await commonsInfo([name]); const d=pg[0]&&pg[0].imageinfo&&pg[0].imageinfo[0]&&pg[0].imageinfo[0].duration; return d>0?+d:0; }catch(e){ return 0; } }
+/* 한 부분 카드에서 녹음이 바뀌면, 앞 녹음 기준의 하이라이트 시각은 맞지 않으므로 곡의 처음부터 1분 */
+function oneFromStart(sec,D){ sec.start=0; sec.end=(D>0&&D<=90)?Math.floor(D):60; return `새 녹음이라 처음부터 ${sec.end}초를 들려줘요. 다른 부분을 원하면 시작·끝을 고쳐 주세요.`; }
 function refit(sec,oldD,newD){
   const st=+sec.start||0, en=sec.end!=null?+sec.end:null, from=st+'~'+(en==null?'':en);
   if(oldD>0&&newD>0&&newD/oldD>0.75&&newD/oldD<1.33){ const r=newD/oldD; sec.start=Math.round(st*r); if(en!=null) sec.end=Math.min(Math.floor(newD),Math.round(en*r)); if(en!=null&&sec.end<=sec.start) sec.start=Math.max(0,sec.end-Math.max(10,Math.round((en-st)*r))); return `구간을 새 녹음 길이에 맞춰 ${from}초 → ${sec.start}~${sec.end}초로 옮겼어요.`; }
@@ -2910,7 +2913,7 @@ async function rerollSection(i,row){
     note('다른 녹음을 시험하는 중… ('+probes+')');
     const r=await probeAudio(commonsUrls(cd.name),8000); if(r<0) continue;
     const dur=probeAudio.dur, c2=readCardBox(), s2=c2.sections[i];
-    s2.commons=cd.name; const fitMsg=refit(s2,oldD,dur);
+    s2.commons=cd.name; const fitMsg=c2.sections.length===1?oneFromStart(s2,dur):refit(s2,oldD,dur);
     if(cd.p){ const lic=plainMeta(cd.p,'LicenseShortName'), art=plainMeta(cd.p,'Artist'); c2.credit=`음원: ${art||'작자 미상'}, ${lic||'라이선스 확인 필요'}, Wikimedia Commons`; }
     writeCardBox(c2); toast((rerollSection.why?'곡과 맞지 않는 녹음이라':'재생되지 않아')+' 녹음을 자동으로 바꿨어요. '+fitMsg); rerollSection.why=''; return true;
   }
@@ -2975,7 +2978,7 @@ async function audioCheck(){
       f.innerHTML='<p class="hint">검색어: '+esc(used)+'</p>';
       f.innerHTML+=res.map((p,k)=>`<div class="cand"><button class="btn ghost small pv" type="button" data-k="${k}">▶</button> <span>${esc(p.title.replace(/^File:/,''))}</span> <span class="hint">${esc(plainMeta(p,'Artist'))} · ${esc(plainMeta(p,'LicenseShortName'))}</span> <button class="btn small" type="button" data-use="${k}">이것으로</button></div>`).join('');
       f.querySelectorAll('[data-k]').forEach(b=>b.onclick=()=>{ const p=res[+b.dataset.k]; previewPlay(commonsUrls(p.title),0,40,b); });
-      f.querySelectorAll('[data-use]').forEach(b=>b.onclick=async()=>{ const p=res[+b.dataset.use], c2=readCardBox(); const oldN=c2.sections[i].commons; c2.sections[i].commons=p.title.replace(/^File:/,'').replace(/ /g,'_'); const pd=((p.imageinfo||[])[0]||{}).duration; const fm=refit(c2.sections[i],oldN?await durationOf(oldN):0,pd>0?+pd:0); const lic=plainMeta(p,'LicenseShortName'), art=plainMeta(p,'Artist'); c2.credit=`음원: ${art||'작자 미상'}, ${lic||'라이선스 확인 필요'}, Wikimedia Commons`; writeCardBox(c2); toast('녹음을 바꿨어요. '+fm); audioCheck(); });
+      f.querySelectorAll('[data-use]').forEach(b=>b.onclick=async()=>{ const p=res[+b.dataset.use], c2=readCardBox(); const oldN=c2.sections[i].commons; c2.sections[i].commons=p.title.replace(/^File:/,'').replace(/ /g,'_'); const pd=((p.imageinfo||[])[0]||{}).duration; const fm=c2.sections.length===1?oneFromStart(c2.sections[i],pd>0?+pd:0):refit(c2.sections[i],oldN?await durationOf(oldN):0,pd>0?+pd:0); const lic=plainMeta(p,'LicenseShortName'), art=plainMeta(p,'Artist'); c2.credit=`음원: ${art||'작자 미상'}, ${lic||'라이선스 확인 필요'}, Wikimedia Commons`; writeCardBox(c2); toast('녹음을 바꿨어요. '+fm); audioCheck(); });
     };
   });
 }
@@ -3218,7 +3221,7 @@ function typeIn(el,cb){
     Voice.blip(ch);
     if(b) b.scrollTop=b.scrollHeight;
     if(i>=nodes.length) done();
-  },26);
+  },34);
   const done=()=>{ clearInterval(iv); nodes.forEach((n,j)=>n.nodeValue=full[j]); VN.skip=null; if(b) b.scrollTop=b.scrollHeight; if(cb) cb(); };
   VN.skip=done;
 }
@@ -3230,10 +3233,12 @@ function vnShow(who,html,label){
   if(VN.instant){ vnPage(m,true); return; }
   VN.q.push(m); vnPump();
 }
+/* 다음 말로 넘어가기 전 읽을 시간: 글자 수에 비례(1.8~6초). 상자를 누르면 바로 넘어간다 */
+function readMs(html){ const n=String(html||'').replace(/<[^>]*>/g,'').replace(/\s+/g,'').length; return Math.max(1800,Math.min(6000,1000+n*70)); }
 function vnPump(){
   if(VN.busy||!VN.q.length) return;
   VN.busy=true; const m=VN.q.shift();
-  vnPage(m,false,()=>{ VN.t=setTimeout(()=>{ VN.t=0; VN.busy=false; vnPump(); },VN.q.length?800:0); });
+  vnPage(m,false,()=>{ VN.t=setTimeout(()=>{ VN.t=0; VN.busy=false; vnPump(); },VN.q.length?readMs(m.html):0); });
 }
 function vnPage(m,instant,cb){
   const b=$('#vnbody'); if(!b) return;
@@ -3400,7 +3405,7 @@ function runStep(){
     return;
   }
   if(id==='s3why'){
-    Q(T('그 부분에서 어떤 소리 때문에 그렇게 느꼈나요? 아래 낱말을 눌러 시작해도 됩니다.','그 부분에서 어떤 소리 때문에 그렇게 느꼈나요? 아래 낱말을 눌러 시작해도 돼요.'),'Step 3');
+    Q(T('그 부분에서 어떤 소리 때문에 그렇게 느꼈나요? 위 낱말을 눌러 시작해도 됩니다.','그 부분에서 어떤 소리 때문에 그렇게 느꼈나요? 위에 있는 낱말을 눌러 시작해도 돼요.'),'Step 3');
     askText({min:10,rows:3,help:S3_HELP,easy:T('쉽게 물어볼게요. 그 부분에서 어떤 소리가 들렸는지 들린 그대로 써 주세요.','그 부분에서 어떤 소리가 들렸는지 들린 그대로 써 주세요. 한 문장이면 돼요.'),
       onDone:t=>{ St.a.s3w=t; me(t); say(ackFor('s3why',t)); next(); }});
     return;
@@ -3732,7 +3737,7 @@ const CARD_PROMPT=`너는 중·고등학교 음악 감상 활동 앱 '클라라'
 [할 일]
 1. 웹 검색으로 곡의 작곡가·정식 곡명·시대/장르·악기 편성·조성·박자·빠르기·형식을 확인한다. 가장 널리 알려진 표준 원곡 편성을 기준으로 한다.
 2. Wikimedia Commons에서 사람이 실제로 연주한 녹음 파일(ogg·oga·opus·mp3·wav·flac, 공개 도메인 또는 CC)을 찾는다. MIDI(.mid) 파일이나 MIDI로 만든 소리는 쓰지 않는다. 반드시 그 작곡가의 그 곡(같은 악장)을 원곡 편성으로 연주한 녹음이어야 한다. 이름이 같은 다른 작곡가의 곡(예: 베토벤 '비창' 소나타 ↔ 차이콥스키 '비창' 교향곡)이나 다른 악기 편곡은 쓰지 않는다. 파일 이름(File: 뒤)을 sections[].commons에, 다른 후보 2~4개를 commons_alt에 적고, credit에 연주자·라이선스·출처를 적는다. 찾지 못하면 그렇다고 말하고 카드를 만들지 않는다.
-3. 구간: 한 부분만 들려줄 때는 구간 1개. 곡 전체가 아니라 그 곡을 가장 잘 보여 주는 하이라이트 1분 안팎(40~90초)을 start·end로 적는다. 대비되는 부분을 비교할 때는 2~3개(㉠, ㉡, ㉢), 각 40~60초(40초보다 짧으면 안 된다), 가장 긴 구간이 가장 짧은 구간의 1.5배를 넘지 않게, start·end는 그 녹음 기준 초. 빠르기·조성뿐 아니라 협주곡이면 독주부와 합주부(투티)의 대비, 성악곡이면 독창과 합창의 대비처럼 구성이 다른 부분을 고르는 것도 고려한다.
+3. 구간: 한 부분만 들려줄 때는 구간 1개, 1분 안팎(40~90초). 하이라이트는 '그 곡 하면 누구나 떠올리는 가장 유명한 주제(선율)가 나오는 부분'이다. 고른 녹음에서 그 주제가 몇 초에 나오는지 확실히 알 때만 start를 그 시각으로 적고, 확실하지 않으면 start 0(곡의 처음)으로 한다. 대부분의 곡은 유명한 주제가 처음에 나온다. 추측한 시각을 쓰지 않는다. 대비되는 부분을 비교할 때는 2~3개(㉠, ㉡, ㉢), 각 40~60초(40초보다 짧으면 안 된다), 가장 긴 구간이 가장 짧은 구간의 1.5배를 넘지 않게, start·end는 그 녹음 기준 초. 빠르기·조성뿐 아니라 협주곡이면 독주부와 합주부(투티)의 대비, 성악곡이면 독창과 합창의 대비처럼 구성이 다른 부분을 고르는 것도 고려한다.
 4. 정답: 문항과 보기는 앱에 고정되어 있다. 보기를 새로 만들지 말고, 아래 보기에서 그 구간에 가장 맞는 번호(1부터)를 key에 적는다. 모든 정답은 1번에서 확인한 사실과 그 구간의 실제 소리에 근거한다. 확실하지 않거나 이 곡에 맞지 않는 질문은 skip 배열에 넣는다(예: 조성이 뚜렷하지 않은 곡이면 "6-1").
 5. ex에 정답 해설을 1~2문장씩 적는다. 키는 "4", "5-1.㉠"처럼 질문 번호와 구간.
 
