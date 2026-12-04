@@ -2773,9 +2773,11 @@ function renderSetup(app){
 const COMMONS_API='https://commons.wikimedia.org/w/api.php';
 async function commonsInfo(titles){
   const q=new URLSearchParams({action:'query',format:'json',origin:'*',prop:'imageinfo',iiprop:'url|mime|size|extmetadata',iiextmetadatafilter:'LicenseShortName|Artist|ObjectName|ImageDescription|Categories',titles:titles.map(t=>'File:'+String(t).replace(/^File:/i,'')).join('|')});
-  const r=await fetch(COMMONS_API+'?'+q); const j=await r.json();
+  const r=await commonsFetch(q); const j=await r.json();
   return Object.values((j.query||{}).pages||{});
 }
+/* 위키미디어는 요청이 몰리면 429로 거절한다(학교처럼 여러 사람이 같은 주소를 쓰면 생길 수 있음). 잠깐 쉬었다 한 번 더 */
+async function commonsFetch(q){ let r=await fetch(COMMONS_API+'?'+q); if(r.status===429){ await new Promise(x=>setTimeout(x,2500)); r=await fetch(COMMONS_API+'?'+q); } if(r.status===429){ const e=new Error('busy'); e.busy=1; throw e; } return r; }
 /* 녹음이 카드의 곡과 맞는지 본다: 작곡가 이름, (알면) 작품 번호·곡 별명, 원곡에 없는 악기 이름.
    이름이 같은 다른 곡(차이콥스키 '비창' 교향곡 등)이나 다른 악기 편곡이 끼어드는 것을 막는다. */
 const COMPOSER_EN={'베토벤':['beethoven'],'모차르트':['mozart'],'바흐':['bach'],'쇼팽':['chopin'],'비발디':['vivaldi'],'차이콥스키':['tchaikovsky','tschaikowsky','chaikovsky','tchaikowsky'],'차이코프스키':['tchaikovsky','tschaikowsky'],'슈베르트':['schubert'],'드뷔시':['debussy'],'하이든':['haydn'],'헨델':['handel','haendel','händel'],'브람스':['brahms'],'생상스':['saint saens'],'그리그':['grieg'],'드보르자크':['dvorak'],'드보르작':['dvorak'],'멘델스존':['mendelssohn'],'슈만':['schumann'],'라벨':['ravel'],'리스트':['liszt'],'엘가':['elgar'],'홀스트':['holst'],'스메타나':['smetana'],'무소륵스키':['mussorgsky','moussorgsky'],'무소르그스키':['mussorgsky'],'림스키':['rimsky'],'파헬벨':['pachelbel'],'거슈윈':['gershwin'],'사티':['satie'],'푸치니':['puccini'],'베르디':['verdi'],'로시니':['rossini'],'바그너':['wagner'],'말러':['mahler'],'프로코피예프':['prokofiev','prokofieff'],'스트라빈스키':['stravinsky'],'라흐마니노프':['rachmaninoff','rachmaninov'],'시벨리우스':['sibelius'],'오펜바흐':['offenbach'],'슈트라우스':['strauss'],'비제':['bizet'],'포레':['faure'],'텔레만':['telemann'],'코렐리':['corelli'],'파가니니':['paganini'],'브루흐':['bruch'],'구노':['gounod'],'마스네':['massenet'],'보로딘':['borodin'],'하차투리안':['khachaturian'],'쇼스타코비치':['shostakovich'],'바버':['barber'],'코플랜드':['copland'],'알비노니':['albinoni'],'보케리니':['boccherini'],'슈베르트':['schubert'],'베버':['weber'],'요한 슈트라우스':['strauss']};
@@ -2810,9 +2812,22 @@ function searchQueries(c,s){
   const out=[], add=t=>{ t=String(t||'').replace(/\s+/g,' ').trim(); if(t&&!out.includes(t)) out.push(t); };
   const lat=t=>(String(t||'').match(/[A-Za-z][A-Za-z.'-]*|\d+/g)||[]).join(' ');
   const stem=n=>String(n||'').replace(/^File:/i,'').replace(/\.(oga|ogg|opus|mp3|wav|flac|mid|midi)$/i,'').replace(/[_-]+/g,' ');
-  const info=c.info||{};
-  if(s&&s.commons){ const st=stem(s.commons); add(st); const w=st.split(' ').filter(x=>!/^(john|harrison|violin|piano|orchestra)$/i.test(x)); add(w.slice(0,4).join(' ')); add(w.slice(0,2).join(' ')); }
-  add(lat(info.composer)+' '+lat(info.piece)); add(lat(info.piece)); add(lat(info.composer).split(' ').slice(-1)[0]+' '+lat(info.piece).split(' ').slice(0,2).join(' '));
+  const info=c.info||{}, sur=(composerKeys(info)[0]||'').replace(/^\w/,x=>x.toUpperCase());
+  /* 1) 작곡가 성 + 곡 별명·두드러진 낱말 (예: Mozart Alla Turca) */
+  const wk=String(info.work_en||'');
+  const nick=(wk.match(/['"‘’“”]([^'"‘’“”]{3,})['"‘’“”]/)||[])[1];
+  if(sur&&nick) add(sur+' '+nick);
+  const GEN=/^(sonata|sonate|piano|movement|symphony|concerto|major|minor|number|no|in|for|and|the|op|opus|from|with|solo|string|first|second|third)$/i;
+  const words=wk.replace(/['"‘’“”(),.]/g,' ').split(/\s+/).filter(x=>x.length>=4&&!GEN.test(x)&&!/^\d+$/.test(x));
+  if(sur&&words.length) add(sur+' '+words.slice(0,3).join(' '));
+  /* 2) 작곡가 성 + 작품 번호 (예: Mozart K. 331) */
+  const cat=(wk+' '+(info.piece||'')).match(/\b(Op|Opus|K|KV|BWV|RV|Hob|WoO)\.?\s*(\d+)/i);
+  if(sur&&cat){ add(sur+' '+cat[1]+' '+cat[2]); add(sur+' '+cat[1]+'. '+cat[2]); }
+  /* 3) 파일 이름에서 작곡가 이름을 뺀 부분 */
+  if(s&&s.commons){ const st=stem(s.commons); const w=st.split(' ').filter(x=>x&&!/^(john|harrison|violin|piano|orchestra|wolfgang|amadeus|ludwig|van|johann|sebastian|von)$/i.test(x)&&!composerKeys(info).includes(x.toLowerCase()));
+    if(sur) add(sur+' '+w.slice(-3).join(' ')); add(st); }
+  if(sur&&wk) add(sur+' '+wk.replace(/['"‘’“”]/g,''));
+  add(lat(info.composer)+' '+lat(info.piece)); add(lat(info.piece));
   add([info.composer,info.piece].filter(Boolean).join(' '));
   return out.filter(x=>x.length>2);
 }
@@ -2821,12 +2836,21 @@ async function commonsSearchAny(queries){
   return {res:[],q:queries[0]||''};
 }
 async function commonsSearch(text){
-  const q=new URLSearchParams({action:'query',format:'json',origin:'*',generator:'search',gsrnamespace:'6',gsrlimit:'12',gsrsearch:text+' filetype:audio',prop:'imageinfo',iiprop:'url|mime|size|extmetadata',iiextmetadatafilter:'LicenseShortName|Artist|ObjectName|ImageDescription|Categories'});
-  const r=await fetch(COMMONS_API+'?'+q); const j=await r.json();
+  const q=new URLSearchParams({action:'query',format:'json',origin:'*',generator:'search',gsrnamespace:'6',gsrlimit:'30',gsrsearch:text+' filetype:audio',prop:'imageinfo',iiprop:'url|mime|size|extmetadata',iiextmetadatafilter:'LicenseShortName|Artist|ObjectName|ImageDescription|Categories'});
+  const r=await commonsFetch(q); const j=await r.json();
   return Object.values((j.query||{}).pages||{}).filter(p=>p.imageinfo&&/^(audio|application\/ogg|video)/.test(p.imageinfo[0].mime||'')&&!/midi?$/i.test(p.imageinfo[0].mime||'')&&!/\.midi?$/i.test(p.title));
 }
 function plainMeta(p,k){ const v=(((p.imageinfo||[])[0]||{}).extmetadata||{})[k]; return v?String(v.value).replace(/<[^>]*>/g,'').trim():''; }
 function readCardBox(){ try{ return JSON.parse($('#cardIn').value.replace(/^[^{]*/,'').replace(/[^}]*$/,'')); }catch(e){ return null; } }
+/* 구글 드라이브 공유 링크는 바로 재생되는 주소로 바꾼다. 드롭박스 공유 링크도 마찬가지 */
+function directAudioUrl(raw){
+  const t=String(raw||'').trim(); if(!/^https?:\/\//i.test(t)) return null;
+  const g=t.match(/drive\.google\.com\/(?:file\/d\/|open\?id=|uc\?(?:[^#]*&)?id=)([A-Za-z0-9_-]{10,})/)||t.match(/docs\.google\.com\/[^?]*[?&]id=([A-Za-z0-9_-]{10,})/);
+  if(g) return 'https://drive.google.com/uc?export=download&id='+g[1];
+  if(/dropbox\.com\//.test(t)){ try{ const u=new URL(t); u.searchParams.delete('dl'); u.searchParams.set('raw','1'); return u.href; }catch(e){} }
+  return t;
+}
+function persistCard(){ const b=$('#cardIn'); if(b) b.dispatchEvent(new Event('input',{bubbles:true})); }
 function writeCardBox(c){ $('#cardIn').value=JSON.stringify(c,(k,v)=>k[0]==='_'?undefined:v,1); }
 let previewA=null;
 function previewPlay(urls,start,end,btn){
@@ -2868,7 +2892,7 @@ async function rerollSection(i,row){
   note(rerollSection.why?('이 녹음은 '+rerollSection.why+'이라 다른 녹음을 찾는 중이에요…'):'이 파일은 재생되지 않아서 다른 녹음을 자동으로 찾는 중이에요…');
   const oldD=s.commons?await durationOf(s.commons):0;
   const cands=[]; (s.commons_alt||[]).forEach(n=>cands.push({name:n}));
-  try{ for(const q of searchQueries(c,s)){ const res=await commonsSearch(q); res.forEach(p=>cands.push({name:p.title.replace(/^File:/,'').replace(/ /g,'_'),p})); if(cands.length>=10) break; } }catch(e){}
+  try{ let fit=0; for(const q of searchQueries(c,s).slice(0,6)){ const res=await commonsSearch(q); res.forEach(p=>{ const n=p.title.replace(/^File:/,'').replace(/ /g,'_'); if(cands.some(x=>x.name===n)) return; const ok=fitsCard(c,s,n,p).ok; if(ok) fit++; cands.push({name:n,p}); }); if(fit>=6) break; } }catch(e){ if(e&&e.busy){ note('위키미디어에 요청이 몰려 잠시 거절됐어요. 1~2분 뒤 [음원 확인]을 다시 누르거나, 아래 \'내 녹음 넣기\'를 써 주세요.'); return false; } }
   for(const cd of cands){
     if(tried.has(cd.name)||isMidi(cd.name)) continue; tried.add(cd.name);
     if(!cd.p){ try{ cd.p=(await commonsInfo([cd.name]))[0]; }catch(e){} }
@@ -2893,24 +2917,35 @@ async function audioCheck(){
   const box=$('#audioChk'), c=readCardBox();
   if(!c||!Array.isArray(c.sections)){ box.innerHTML='<p class="err">카드를 먼저 넣어 주세요.</p>'; return; }
   box.innerHTML='<p class="hint">위키미디어에서 음원을 확인하는 중…</p>';
-  let pages=[];
+  let pages=[]; audioCheck.err='';
   try{ const names=c.sections.flatMap(s=>[s.commons].concat(s.commons_alt||[])).filter(Boolean); if(names.length) pages=await commonsInfo(names); }
-  catch(e){ box.innerHTML='<p class="err">위키미디어에 연결하지 못했어요. 인터넷 연결을 확인해 주세요.</p>'; return; }
+  catch(e){ audioCheck.err=e&&e.busy?'<p class="err">위키미디어에 요청이 몰려 잠시 거절됐어요. 1~2분 뒤 [음원 확인]을 다시 눌러 주세요. 그동안 아래 \'내 녹음 넣기\'를 써도 돼요.</p>':'<p class="err">위키미디어에 연결하지 못했어요. 인터넷 연결을 확인해 주세요.</p>'; }
   const exists=n=>{ if(isMidi(n)) return false; const t=('File:'+String(n).replace(/^File:/i,'')).replace(/_/g,' '); return pages.some(p=>p.title===t&&!('missing' in p)&&p.imageinfo); };
   let changed=false;
   c.sections.forEach(s=>{ if(s.commons&&!exists(s.commons)){ const alt=(s.commons_alt||[]).find(exists); if(alt){ s.commons=alt; changed=true; } } });
   if(changed) writeCardBox(c);
   audioCheck.missing=c.sections.filter(s=>!(s.commons&&exists(s.commons))&&!s.src).length;
   const q=[c.info&&c.info.composer,c.info&&c.info.piece].filter(Boolean).join(' ');
-  box.innerHTML=`<div class="achk">${c.sections.map((s,i)=>{ const ok=s.commons&&exists(s.commons); return `<div class="arow" data-i="${i}">
-      <p><b>${esc(s.m)}</b> ${ok?'<span class="ok">✓ 음원 있음</span>':'<span class="warn">✗ 음원을 찾지 못함</span>'} <span class="hint">${esc(s.commons||'')}</span></p>
+  box.innerHTML=(audioCheck.err||'')+`<div class="achk">${c.sections.map((s,i)=>{ const mine=!!s.src&&!s.commons, ok=mine||(s.commons&&exists(s.commons)); return `<div class="arow" data-i="${i}">
+      <p><b>${esc(s.m)}</b> ${ok?`<span class="ok">✓ ${mine?'내 녹음':'음원 있음'}</span>`:'<span class="warn">✗ 음원을 찾지 못함</span>'} <span class="hint">${esc(mine?String(s.src).slice(0,60):(s.commons||''))}</span></p>
       ${s.desc?`<p class="hint">${esc(s.desc)}</p>`:''}
       ${true?`<p class="row">시작 <input class="sec-n" data-k="start" type="number" min="0" step="1" value="${+s.start||0}">초 · 끝 <input class="sec-n" data-k="end" type="number" min="1" step="1" value="${s.end!=null?+s.end:''}">초
       ${ok?'<button class="btn ghost small pv" type="button" data-play="seg">▶</button> 구간 듣기':''}</p>`:`<p class="row"><span class="hint">한 부분만 듣는 카드는 하이라이트 1분 안팎을 들려줘요.</span> ${ok?'<button class="btn ghost small pv" type="button" data-play="seg">▶</button> 들어 보기':''}</p>`}
-      <p><button class="link" type="button" data-find="${i}">다른 녹음 찾기</button> <input class="qin" type="text" placeholder="검색어(영문 권장)" value="${esc(searchQueries(c,s)[0]||'')}" style="width:55%;padding:4px 8px"></p><div class="found"></div></div>`; }).join('')}</div>`;
+      <p><button class="link" type="button" data-find="${i}">다른 녹음 찾기</button> <input class="qin" type="text" placeholder="검색어(영문 권장)" value="${esc(searchQueries(c,s)[0]||'')}" style="width:55%;padding:4px 8px"></p>
+      <p class="row"><input class="urlin" type="url" placeholder="내 녹음 주소 (구글 드라이브 공유 링크, mp3 주소 등)" style="width:58%;padding:4px 8px"> <button class="btn ghost small" type="button" data-url="${i}">내 녹음 넣기</button></p><div class="found"></div></div>`; }).join('')}<p class="hint">내 녹음 넣기: 녹음 파일(mp3·m4a 등)을 구글 드라이브에 올리고 [공유 → 링크가 있는 모든 사용자]로 바꾼 뒤 링크를 붙여넣으세요. ㉠·㉡에 같은 파일을 넣고 시작·끝만 달리해도 돼요.</p></div>`;
   box.querySelectorAll('.arow').forEach(row=>{
     const i=+row.dataset.i, sec=c.sections[i];
     if(!(sec.commons&&exists(sec.commons))&&!sec.src) queueReroll(i,row);
+    if(sec.src&&!sec.commons) probeAudio(srcList(sec)).then(r=>{ const tag=row.querySelector('.ok'); if(!tag) return; if(r<0){ tag.className='warn'; tag.textContent='✗ 내 녹음이 재생되지 않아요(공유 설정·주소를 확인해 주세요)'; } else tag.textContent='✓ 내 녹음 · 재생 확인'; });
+    row.querySelector('[data-url]').onclick=async()=>{
+      const raw=row.querySelector('.urlin').value.trim(), f=row.querySelector('.found'); if(!raw){ row.querySelector('.urlin').focus(); return; }
+      const u=directAudioUrl(raw); if(!u){ f.innerHTML='<p class="err">주소를 알아볼 수 없어요. https://로 시작하는 주소를 붙여넣어 주세요.</p>'; return; }
+      f.innerHTML='<p class="hint">재생되는지 확인하는 중…</p>';
+      const r=await probeAudio([u],15000);
+      if(r<0){ f.innerHTML='<p class="err">이 주소의 녹음이 재생되지 않아요. 구글 드라이브라면 공유를 [링크가 있는 모든 사용자]로 바꿨는지, 파일이 mp3·m4a 같은 소리 파일인지 확인해 주세요.</p>'; return; }
+      const c2=readCardBox(); const sc=c2.sections[i]; sc.src=u; delete sc.commons; delete sc.commons_alt;
+      const D=probeAudio.dur; if(isFinite(D)&&D>0&&sc.end!=null&&+sc.end>D){ sc.end=Math.floor(D); sc.start=Math.max(0,Math.min(+sc.start||0,sc.end-40)); }
+      c2.credit='음원: 선생님이 넣은 녹음'; writeCardBox(c2); persistCard(); toast(`${sc.m}에 내 녹음을 넣었어요. 시작·끝을 확인해 주세요.`); audioCheck(); };
     if(sec.commons&&exists(sec.commons)) probeAudio(srcList(sec)).then(r=>{
       const tag=row.querySelector('.ok'); if(!tag) return;
       if(r===-1){ tag.className='warn'; tag.textContent='✗ 파일은 있지만 재생되지 않아요(형식 문제일 수 있어요)'; audioCheck.missing=(audioCheck.missing||0)+1; const pv=row.querySelector('[data-play]'); if(pv) pv.remove(); queueReroll(i,row); }
@@ -2924,7 +2959,8 @@ async function audioCheck(){
       const typed=row.querySelector('.qin').value.trim(), c0=readCardBox()||c;
       const qs=typed?[typed].concat(searchQueries(c0,c0.sections[i]).filter(x=>x!==typed)):searchQueries(c0,c0.sections[i]).concat([c.id]);
       let used='';
-      try{ const r0=await commonsSearchAny(qs); res=r0.res; used=r0.q; }catch(e){ f.innerHTML='<p class="err">검색하지 못했어요.</p>'; return; }
+      try{ const r0=await commonsSearchAny(qs); res=r0.res; used=r0.q; }catch(e){ f.innerHTML=e&&e.busy?'<p class="err">위키미디어에 요청이 몰려 잠시 거절됐어요. 1~2분 뒤 다시 눌러 주세요.</p>':'<p class="err">검색하지 못했어요.</p>'; return; }
+      { const sc=(c0.sections||[])[i]||{}; const fit=p=>fitsCard(c0,sc,p.title.replace(/^File:/,''),p).ok?0:1; res.sort((a,b)=>fit(a)-fit(b)); }
       if(!res.length){ f.innerHTML='<p class="hint">찾은 녹음이 없어요. 위 칸에 영문 검색어(예: Vivaldi Spring)를 넣고 다시 눌러 보세요.</p>'; return; }
       f.innerHTML='<p class="hint">검색어: '+esc(used)+'</p>';
       f.innerHTML+=res.map((p,k)=>`<div class="cand"><button class="btn ghost small pv" type="button" data-k="${k}">▶</button> <span>${esc(p.title.replace(/^File:/,''))}</span> <span class="hint">${esc(plainMeta(p,'Artist'))} · ${esc(plainMeta(p,'LicenseShortName'))}</span> <button class="btn small" type="button" data-use="${k}">이것으로</button></div>`).join('');
