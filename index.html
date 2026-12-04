@@ -148,7 +148,10 @@ body.helper #vn{padding:24px 14px 12px calc(120px + 26px);min-height:calc(120px 
 body.helper #vnname{left:14px}
 @media (max-width:380px){ body.helper #sprite{--face:96px;--zoom:12px} body.helper #vn{padding-left:calc(96px + 22px);min-height:calc(96px + 36px)} }
 /* 원은 작게, 얼굴은 그대로: 그림을 원보다 크게 두고 가장자리를 잘라 낸다 */
-body.helper #sprite{--k:1.4;--fx:.45;--fy:.46;justify-content:flex-start}
+body.helper #sprite{--k:1.4;--fx:.452;--fy:.44;justify-content:flex-start}
+/* 표정 사진마다 얼굴 위치가 조금씩 달라 따로 맞춘다(두 눈과 입의 가운데를 원 가운데로) */
+body.helper #sprite[data-face=smile]{--fx:.452}
+body.helper #sprite[data-face=point]{--fx:.462;--fy:.43}
 body.helper #sprite #spr,body.helper #sprite #svid{flex:0 0 auto;width:calc(var(--face) * var(--k));height:calc(var(--face) * var(--k));margin:0;margin-left:calc(var(--face) / 2 - var(--face) * var(--k) * var(--fx));margin-top:calc(var(--face) / 2 - var(--face) * var(--k) * var(--fy));align-self:flex-start;max-height:none;max-width:none}
 /* 다시 듣기 줄은 낮게 */
 body.vn #player{padding:5px 10px 4px}
@@ -3137,6 +3140,7 @@ async function firstImg(bases){ for(const b of bases) for(const e of ['jpg','png
    png가 아닌 그림·영상은 배경이 있는 사진으로 보고 화면을 가득 채워 보여 준다(투명 png는 서 있는 모습). */
 async function setFace(n){
   if(n!==setFace.cur){ setFace.cur=n; Voice.exclaim(n); }
+  if($('#sprite')) $('#sprite').dataset.face=n;
   const sp=$('#sprite'), s=$('#spr'), v=$('#svid'); if(!sp) return;
   const vu=(await probeVid(`img/clara_${OUT}_${n}.mp4`))||(await probeVid(`img/clara_${OUT}_idle.mp4`));
   if(vu){
