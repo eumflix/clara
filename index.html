@@ -3115,7 +3115,7 @@ const Voice={
       const x=Math.sin(ph)+0.22*Math.sin(ph4)*Math.exp(-r*14); d.setInt16(44+i*2,Math.max(-1,Math.min(1,x*amp*env))*32767,true); }
     let s=''; const u=new Uint8Array(b); for(let i=0;i<u.length;i++) s+=String.fromCharCode(u[i]); return 'data:audio/wav;base64,'+btoa(s);
   },
-  fs:[1175,1047,988,880,784], /* 높은 음 → 낮은 음 */
+  fs:[698,622,587,523,466], /* 높은 음 → 낮은 음 (처음 소리보다 단3도 위) */
   init(){ if(this.pool.length) return;
     this.fs.forEach(f=>{ const set=[]; for(let j=0;j<2;j++){ const a=document.createElement('audio'); a.setAttribute('playsinline',''); a.preload='auto'; a.src=this.wav(f,70,0.13); set.push(a); } this.pool.push(set); }); },
   line(){ this.n=0; },
