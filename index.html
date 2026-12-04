@@ -85,7 +85,6 @@ body.helper #sprite.photo #spr,body.helper #sprite.photo #svid{object-position:5
 body.helper #vnname{left:108px}
 body.helper #vn{padding-top:36px}
 #svid{display:block}
-.ofit{display:flex;flex-direction:column;align-items:center;gap:4px;font-size:.88rem;cursor:pointer;border:2px solid transparent;border-radius:14px;padding:6px}.ofit img{width:84px;height:84px;border-radius:50%;object-fit:cover;border:2px solid #fff;box-shadow:0 2px 8px rgba(0,0,0,.2)}.ofit:has(input:checked){border-color:var(--acc);background:var(--acc2)}.ofit input{margin:0}#svid[hidden]{display:none}
 #sprite.photo #spr.in{animation:sprin .4s ease-out,breathe 6s ease-in-out .4s infinite;transform-origin:50% 100%}
 @keyframes breathe{50%{transform:scale(1.025) translateY(-4px)}}
 @keyframes sprin{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
@@ -2374,8 +2373,8 @@ const EXAM=P.get('m')==='e';
 const T=(e,a)=>EXAM?e:a;
 /* 클라라 배치: 기본은 대화창 위 작은 원형 초상(수업 도우미), 주소에 look=full이면 화면을 채우는 큰 그림 */
 const LOOK=P.get('look')==='full'?'full':'helper';
-/* 클라라 옷차림: b(베스트·리본, 기본) / a(하늘색 카디건). 주소에 o=a */
-const OUT=P.get('o')==='a'?'a':'b';
+/* 클라라 옷차림: 베스트·리본(b) 하나만 쓴다 */
+const OUT='b';
 const lsGet=k=>{try{return JSON.parse(localStorage.getItem(k));}catch(e){return null;}};
 const lsSet=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v));}catch(e){}};
 const lsDel=k=>{try{localStorage.removeItem(k);}catch(e){}};
@@ -2555,8 +2554,6 @@ function renderSetup(app){
     <h2>3. 활동 설정</h2>
     <label class="lbl">제한 시간 (분, 0이면 제한 없음)</label>
     <input id="tmin" type="number" min="0" max="120" value="${saved.t!=null?saved.t:25}">
-    <label class="lbl">클라라 옷차림</label>
-    <div class="row outfit">${[['b','베스트·리본'],['a','하늘색 카디건']].map(o=>`<label class="ofit"><input type="radio" name="outfit" value="${o[0]}" ${((saved.outfit||'b')===o[0])?'checked':''}><img src="img/clara_${o[0]}_normal.jpg" alt=""><span>${o[1]}${o[0]==='b'?' (기본)':''}</span></label>`).join('')}</div>
     <label class="lbl">클라라 말투</label>
     <select id="mode"><option value="a">활동판 — 다정하게 이끌어 주는 말투</option><option value="e" ${saved.mode==='e'?'selected':''}>평가판 — 담백하고 간결한 말투</option></select>
   </section>
@@ -2585,16 +2582,14 @@ function renderSetup(app){
   if($('#pasteF')) $('#pasteF').onclick=pasteF;
   if($('#mkCopy')) $('#mkCopy').addEventListener('click',()=>{ renderSetup.waiting=true; });
   document.addEventListener('visibilitychange',()=>{ if(!document.hidden&&renderSetup.waiting&&$('#pasteF')&&!parseForm($('#fUrl').value)){ $('#pasteF').classList.add('pulse'); $('#pasteF').scrollIntoView({block:'center',behavior:'smooth'}); toast('새 폼 주소를 복사했다면 [복사한 주소 붙여넣기]를 누르세요.'); } });
-  const outfitVal=()=>{ const r=document.querySelector('input[name=outfit]:checked'); return r?r.value:'b'; };
-  const persist=()=>{ const cmEl=document.querySelector('input[name=cm]:checked'); lsSet('clara-setup',{f:$('#fUrl').value.trim(),cm:cmEl?cmEl.value:'lib',card:$('#cardIn').value,t:parseInt($('#tmin').value,10)||0,mode:$('#mode').value,outfit:outfitVal()}); };
+  const persist=()=>{ const cmEl=document.querySelector('input[name=cm]:checked'); lsSet('clara-setup',{f:$('#fUrl').value.trim(),cm:cmEl?cmEl.value:'lib',card:$('#cardIn').value,t:parseInt($('#tmin').value,10)||0,mode:$('#mode').value}); };
   ['fUrl','cardIn','tmin','mode'].forEach(i=>$('#'+i).addEventListener('input',persist));
   $('#mode').addEventListener('change',persist);
-  document.querySelectorAll('input[name=outfit]').forEach(r=>r.addEventListener('change',persist));
   document.querySelectorAll('input[name=cm]').forEach(r=>r.addEventListener('change',persist));
   $('#make').onclick=async()=>{
     const out=$('#out'); out.hidden=false;
     const fRaw=$('#fUrl').value.trim(), f=parseForm(fRaw), cm=document.querySelector('input[name=cm]:checked').value, t=Math.max(0,Math.min(120,parseInt($('#tmin').value,10)||0));
-    const mode=$('#mode').value, outfit=outfitVal(); lsSet('clara-setup',{f:fRaw,cm,card:$('#cardIn').value,t,mode,outfit});
+    const mode=$('#mode').value; lsSet('clara-setup',{f:fRaw,cm,card:$('#cardIn').value,t,mode});
     const p=new URLSearchParams();
     let full=null;
     if(cm==='lib'){ p.set('k',$('#lib').value); }
@@ -2607,7 +2602,6 @@ function renderSetup(app){
     if(f){ p.set('f',f.id); const en=f.entry; if(en&&!(ENTRY_DEFAULT&&en.sid===ENTRY_DEFAULT.sid&&en.nm===ENTRY_DEFAULT.nm&&en.data===ENTRY_DEFAULT.data)) p.set('e',[en.sid,en.nm,en.data].join('.')); }
     if(t) p.set('t',t);
     if(mode==='e') p.set('m','e');
-    if(outfit==='a') p.set('o','a');
     const base=location.href.split(/[?#]/)[0];
     const link=base+'?'+p.toString();
     const ready=f&&(f.entry||ENTRY_DEFAULT);
