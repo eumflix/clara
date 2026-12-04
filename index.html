@@ -2468,6 +2468,7 @@ function renderSetup(app){
   app.innerHTML=`
   <header class="top"><h1>🎹 음악감상멘토 클라라 <small>음악의 느낌을 천천히 함께 따라가봐요.</small></h1><p>선생님이 링크를 만들면, 학생은 로그인 없이 그 링크로 들어와 클라라와 대화하며 감상하고 제출합니다.</p>
   <p class="hint">💡 중간에 새 탭이 열릴 수 있어요(구글폼·카드 만들기). 일이 끝나면 이 <b>클라라 탭</b>으로 돌아오세요. 입력한 내용은 자동으로 저장돼요.</p></header>
+  <p class="center"><button class="btn ghost small" id="resetSetup" type="button">🔄 처음부터 하기 (입력 지우기)</button></p>
   <section class="card">
     <h2>1. 제출함 연결 (구글폼)</h2>
     <p class="hint">처음 한 번만 하면 됩니다.</p>
@@ -2496,6 +2497,7 @@ function renderSetup(app){
   </section>
   <p class="center"><button class="btn big" id="make" type="button">학생 링크 만들기</button></p>
   <section class="card" id="out" hidden></section>`;
+  $('#resetSetup').onclick=()=>{ if(!confirm('입력한 폼 주소·카드·설정을 모두 지우고 처음부터 할까요?')) return; lsDel('clara-setup'); location.href=location.pathname; };
   $('#cpPrompt').onclick=()=>copyText(CARD_PROMPT,'요청문을 복사했어요. Claude에게 붙여넣고 곡명을 적어 보내세요.');
   $('#fUrl').oninput=()=>{ const f=parseForm($('#fUrl').value); $('#fMsg').textContent=!$('#fUrl').value.trim()?'':!f?'폼 주소를 알아볼 수 없어요.':(f.entry||ENTRY_DEFAULT)?'연결할 수 있는 주소예요.':'이 주소만으로는 칸 번호를 알 수 없어요. 미리 채워진 링크를 붙여넣어 주세요.'; };
   $('#fUrl').oninput();
@@ -2543,7 +2545,7 @@ function renderSetup(app){
     html+=`<h2>학생 링크</h2>
       ${ready?'':'<p class="warn">제출함이 연결되지 않아 <b>미리보기용</b> 링크입니다. 학생 답이 제출되지 않아요.</p>'}
       <textarea readonly rows="3" id="lnk">${esc(link)}</textarea>
-      <p class="row"><button class="btn" id="cpL" type="button">링크 복사</button><button class="btn" id="qrL" type="button">QR 코드</button><a class="btn ghost" id="opL" href="${esc(link)}" target="clara-preview" rel="noopener">미리보기 (새 탭)</a></p>
+      <p class="row"><button class="btn" id="cpL" type="button">링크 복사</button><button class="btn" id="qrL" type="button">QR 코드</button><a class="btn ghost" id="opL" href="${esc(link+(link.includes('?')?'&':'?')+'test=1')}" target="clara-preview" rel="noopener">미리보기 (새 탭)</a></p>
       <p class="hint" id="lnH">${link.length>300?'링크를 짧게 줄이는 중…':'링크 길이 '+link.length+'자'}</p>`;
     if(full){
       const fullOk=checkCard(full,true).length===0;
@@ -2561,7 +2563,7 @@ function renderSetup(app){
     $('#qrL').onclick=()=>openQrPopup(cur);
     if($('#dlC')) $('#dlC').onclick=()=>{ const sc=studentCard(full); const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([JSON.stringify(sc)],{type:'application/json'})); a.download=(sc.id||'card')+'.json'; document.body.appendChild(a); a.click(); a.remove(); };
     if(link.length>300) shortenUrl(link).then(sh=>{
-      if(sh){ cur=sh; $('#lnk').value=sh; $('#opL').href=sh; $('#lnH').textContent='짧은 링크로 줄였어요 ('+sh.length+'자). 외부 단축 서비스를 쓰므로 오래 두고 쓸 곡은 저장소에 올려 주세요.'; }
+      if(sh){ cur=sh; $('#lnk').value=sh; $('#lnH').textContent='짧은 링크로 줄였어요 ('+sh.length+'자). 외부 단축 서비스를 쓰므로 오래 두고 쓸 곡은 저장소에 올려 주세요.'; }
       else $('#lnH').textContent='링크 길이 '+link.length+'자 — 줄이지 못했어요. 길어서 QR이 촘촘하니 화면을 크게 띄우거나 게시판에 올려 주세요.';
     });
     if($('#cpX')) $('#cpX').onclick=()=>copyText($('#xl').value,'해설 링크를 복사했어요.');
@@ -2748,10 +2750,11 @@ async function startStudent(app){
   St=lsGet(KEY)||{v:APP,si:0,log:[],a:{},g:{lv:0,lf:0,sp:0,ps:0},plays:{},seed:Math.floor(Math.random()*1e9),sent:false};
   buildSteps();
   renderStudentShell(app);
+  if(P.get('test')){ const rb=document.createElement('button'); rb.type='button'; rb.className='btn ghost small'; rb.textContent='🔄 처음부터 하기 (테스트용)'; rb.style.cssText='position:fixed;right:8px;bottom:calc(8px + var(--dockh,0px));z-index:9;opacity:.85'; rb.onclick=()=>{ if(!confirm('이 기기에 저장된 진행 상황을 지우고 처음부터 다시 할까요?')) return; save.off=true; lsDel(KEY); location.reload(); }; document.body.appendChild(rb); }
   if(St.si>0){ replayLog(); guardStart(); timerStart(); }
   runStep();
 }
-function save(){ lsSet(KEY,St); }
+function save(){ if(save.off) return; lsSet(KEY,St); }
 function rng(seed){ let s=seed>>>0; return ()=>{ s=(s+0x6D2B79F5)>>>0; let t=s; t=Math.imul(t^(t>>>15),t|1); t^=t+Math.imul(t^(t>>>7),t|61); return ((t^(t>>>14))>>>0)/4294967296; }; }
 function shuffled(arr,seedAdd){ const r=rng(St.seed+seedAdd), a=arr.slice(); for(let i=a.length-1;i>0;i--){ const j=Math.floor(r()*(i+1)); [a[i],a[j]]=[a[j],a[i]]; } return a; }
 
