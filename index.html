@@ -2603,8 +2603,10 @@ const BOARD={
 const S3_HELP=['소리가 커져서','소리가 작아져서','빨라져서','느려져서','높은 음이','낮은 음이','악기 소리가','화음이','리듬이','같은 소리가 되풀이돼서'];
 const ACK=['알겠어요.','적어 두었어요.','기록해 두었어요.','네, 받았어요.'];
 /* 활동판: 느낌을 묻는 단계 / 문제 단계 (정답·칭찬을 암시하지 않는다) */
-const ACK_A=['알겠어요, 고마워요.','적어 두었어요.','기록해 두었어요.','네, 잘 받았어요.'];
-const ACK_Q=['네, 받았어요.','알겠어요, 다음으로 가 볼게요.','기록해 두었어요.','네, 잘 받았어요.'];
+/* 느낌을 묻는 단계(정답 없음): 맞장구 */
+const ACK_A=['맞아요, 그렇게 느낄 수도 있어요!','생각을 정말 잘 표현해 주었어요.','그렇게 들렸군요. 충분히 그럴 수 있어요.','좋은 표현이에요. 그 느낌 기억해 둘게요.','오, 그런 느낌이었군요. 잘 말해 주었어요.','자기 느낌을 솔직하게 말해 주어서 고마워요.'];
+/* 소리 문제 단계: 어떤 답이든 같은 말(정답 여부를 드러내지 않도록 '맞아요'·'좋아요'는 쓰지 않는다) */
+const ACK_Q=['귀 기울여 잘 들어 주었어요.','집중해서 골라 주었네요.','꼼꼼하게 들어 주어서 고마워요.','차분하게 잘 듣고 있어요.'];
 
 /* ---------- 아이폰 무음(벨소리 스위치)에서도 소리 나게 ---------- */
 /* Web Audio는 무음 스위치에 막히므로 쓰지 않고 <audio> 요소로만 재생한다.
@@ -3215,6 +3217,26 @@ function me(text){ addMsg('me',esc(text)); St.log.push({w:'m',h:esc(text)}); sav
 function replayLog(){ VN.instant=true; St.log.forEach(m=>addMsg(m.w==='c'?'clara':'me',m.h,{label:m.l})); VN.instant=false; renderPlayer(); }
 function next(){ St.si++; save(); runStep(); }
 function ack(q){ const L=EXAM?ACK:(q?ACK_Q:ACK_A); return L[(St.si+St.seed)%L.length]; }
+/* 활동판 맞장구: 학생이 고른 말을 받아서 단계마다 다르게 반응한다. 문제 단계는 어떤 답이든 같은 결의 말. */
+const ACK_H={
+ s1:['{a}… 오, 그 촉감이 저한테도 전해지는 것 같아요.','음악을 만져 본다는 게 처음엔 어색한데, \'{a}\'{이}라니 딱 와닿아요.','\'{a}\'… 저도 다시 들으면 그렇게 느껴질 것 같아요.'],
+ s2:['\'{a}\'… 그렇게 들렸군요. 저도 고개가 끄덕여져요.','아, \'{a}\'. 한 단어로 고르기 쉽지 않았을 텐데 잘 붙잡았어요.','\'{a}\'{이}라… 맞아요, 그렇게 느낄 수도 있어요!'],
+ s3why:['아, 그 부분에서 그런 소리를 들었군요. 이유까지 말해 주니 이해가 쏙 돼요.','소리를 정말 꼼꼼히 들었네요. 생각을 잘 표현해 주었어요.','그 순간을 그렇게 설명하다니, 저도 그 부분을 다시 들어 보고 싶어져요.'],
+ s8:['와, 장면이 눈앞에 그려져요.','그 장면에 이 음악이 흐른다고 생각하니 참 잘 어울려요.','상상한 장면이 생생해요. 생각을 정말 잘 표현해 주었어요.'],
+ color:['\'{a}\'… 그 색으로 칠해진 음악을 떠올려 보게 되네요.','음악을 색으로 옮겨 보는 거, 재밌죠? \'{a}\'{이}라니 그럴 수 있겠어요.'],
+ part:['그 소리를 따라 들었군요. 저도 다시 그 소리에 귀 기울여 볼게요.','그 소리가 귀에 들어왔군요. 사람마다 먼저 들리는 소리가 달라서 재밌어요.'],
+ q:['음, 그렇게 들었군요. 적어 둘게요.','고민하면서 골라 준 게 느껴져요.','귀 기울여 들은 게 느껴져요.','그렇게 들렸군요. 기억해 둘게요.','차분하게 잘 듣고 있어요.']
+};
+function ackFor(kind,ans,per){
+  if(EXAM) return ack(kind==='q');
+  if(per&&kind!=='q'&&kind!=='s3why'&&kind!=='s8'){ const ms=Object.keys(per), vs=ms.map(m=>per[m]);
+    if(vs.every(v=>v===vs[0])) return `${ms.join('·')} 모두 '${esc(vs[0])}'… 흐름이 이어지게 들렸나 봐요.`;
+    return `${ms.map(m=>`${m}은 '${esc(per[m])}'`).join(', ')}… 부분마다 다르게 느낀 게 재미있어요.`; }
+  const L=ACK_H[kind]||ACK_A; St.ackN=(St.ackN||0)+1;
+  const a=esc(String(ans||'').length>24?String(ans).slice(0,22)+'…':String(ans||''));
+  const last=String(ans||'').trim().slice(-1), c=last.charCodeAt(0), bat=c>=0xAC00&&c<=0xD7A3&&(c-0xAC00)%28>0;
+  return L[(St.seed+St.ackN)%L.length].replace(/\{a\}/g,a).replace(/\{이\}/g,bat?'이':'');
+}
 function meaningful(s){ return /[가-힣ㄱ-ㅎㅏ-ㅣA-Za-z0-9]/.test(String(s||'')); }
 function len(s){ return String(s||'').replace(/\s/g,'').length; }
 
@@ -3315,14 +3337,14 @@ function runStep(){
     const perHint=C.sections.length>1?`<br><small>${C.sections.map(s=>s.m).join('·')} 부분마다 하나씩 골라 주세요. 위의 단추로 부분을 바꿀 수 있어요.</small>`:'';
     Q(T('이 음악을 손으로 만질 수 있다면, 온도와 느낌이 어떨까요? 보기에서 고르거나 직접 써도 돼요.','이 음악을 손으로 만질 수 있다면, 온도와 느낌이 어떨까요? 떠오르는 대로 골라도, 직접 써도 좋아요.')+perHint,'Step 1');
     askChoice({per:C.sections.map(s=>s.m),opts:S1_OPTS,more:S1_MORE,free:true,easy:T('쉽게 물어볼게요. 이 음악이 하나의 물건이라면 차가울까요, 따뜻할까요? 만졌을 때 부드러울까요, 거칠까요?','이렇게 생각해 보세요. 이 음악이 하나의 물건이라면 차가울까요, 따뜻할까요? 만졌을 때 부드러울까요, 거칠까요?'),
-      onDone:(t,mt)=>{ St.a.s1=t; if(mt&&mt.per) St.a.s1m=mt.per; me(t); say(ack()); next(); }});
+      onDone:(t,mt)=>{ St.a.s1=t; if(mt&&mt.per) St.a.s1m=mt.per; me(t); say(ackFor('s1',t,mt&&mt.per)); next(); }});
     return;
   }
   if(id==='s2'){
     const perHint=C.sections.length>1?`<br><small>${C.sections.map(s=>s.m).join('·')} 부분마다 하나씩 골라 주세요.</small>`:'';
     Q(T('이 음악의 느낌을 한 단어로 정한다면 무엇일까요? 보기에서 고르거나 직접 써도 돼요.','이 음악의 느낌을 한 단어로 정한다면 무엇일까요? 편하게 골라 주세요.')+perHint,'Step 2');
     askChoice({per:C.sections.map(s=>s.m),opts:S2_OPTS,more:S2_MORE,free:true,easy:T('쉽게 물어볼게요. 이 음악을 들을 때 어떤 기분이 드나요? 그 기분을 한 단어로 말해 보세요.','이렇게 생각해 보세요. 이 음악을 들을 때 어떤 기분이 드나요? 그 기분을 한 단어로 말해 보세요.'),
-      onDone:(t,mt)=>{ St.a.s2=t; if(mt&&mt.per) St.a.s2m=mt.per; me(t); say(ack()); next(); }});
+      onDone:(t,mt)=>{ St.a.s2=t; if(mt&&mt.per) St.a.s2m=mt.per; me(t); say(ackFor('s2',t,mt&&mt.per)); next(); }});
     return;
   }
   if(id==='s3pick'){
@@ -3334,7 +3356,7 @@ function runStep(){
   if(id==='s3why'){
     Q(T('그 부분에서 어떤 소리 때문에 그렇게 느꼈나요? 아래 낱말을 눌러 시작해도 됩니다.','그 부분에서 어떤 소리 때문에 그렇게 느꼈나요? 아래 낱말을 눌러 시작해도 돼요.'),'Step 3');
     askText({min:10,rows:3,help:S3_HELP,easy:T('쉽게 물어볼게요. 그 부분에서 어떤 소리가 들렸는지 들린 그대로 써 주세요.','그 부분에서 어떤 소리가 들렸는지 들린 그대로 써 주세요. 한 문장이면 돼요.'),
-      onDone:t=>{ St.a.s3w=t; me(t); say(ack()); next(); }});
+      onDone:t=>{ St.a.s3w=t; me(t); say(ackFor('s3why',t)); next(); }});
     return;
   }
   if(qx){
@@ -3342,7 +3364,7 @@ function runStep(){
     Q((ld?ld+'<br>':'')+esc(qText(qx)),stepLabel(id));
     const opts=(d.color||d.ord)?d.opts:shuffled(d.opts,hashNum(qx.id));
     askChoice({opts,more:d.more,free:!!d.free,sw:d.color?colorOf:null,easy:d.easy?(T('쉽게 물어볼게요. ','조금 쉽게 물어볼게요. ')+esc(d.easy)):'',
-      onDone:t=>{ (St.a.it=St.a.it||{})[qx.id]=t; me(t); say(ack(!!d.graded)); next(); }});
+      onDone:t=>{ (St.a.it=St.a.it||{})[qx.id]=t; me(t); say(ackFor(d.graded?'q':d.color?'color':'part',t)); next(); }});
     return;
   }
   if(id.startsWith('it:')){ /* 옛 형식 카드 */
@@ -3360,7 +3382,7 @@ function runStep(){
   if(id==='s8'){
     Q(T(`${esc(St.a.s8s)}의 한 장면으로 상상해 볼게요. 어떤 장소에서, 누가, 무엇을 하고 있나요?`,`${esc(St.a.s8s)}의 한 장면으로 상상해 볼게요. 어떤 장소에서, 누가, 무엇을 하고 있나요? 떠오르는 장면을 천천히 써 주세요.`),'Step 8');
     askText({min:10,rows:4,easy:T('쉽게 물어볼게요. 이 음악이 나오는 영상을 본다면, 화면에 무엇이 보일 것 같나요?','이 음악이 나오는 영상을 본다면, 화면에 무엇이 보일 것 같나요? 떠오르는 것 하나면 충분해요.'),
-      onDone:t=>{ St.a.s8=t; me(t); say(ack()); next(); }});
+      onDone:t=>{ St.a.s8=t; me(t); say(ackFor('s8',t)); next(); }});
     return;
   }
   if(id==='s9'){
