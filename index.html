@@ -148,7 +148,7 @@ body.helper #vn{padding:24px 14px 12px calc(120px + 26px);min-height:calc(120px 
 body.helper #vnname{left:14px}
 @media (max-width:380px){ body.helper #sprite{--face:96px;--zoom:12px} body.helper #vn{padding-left:calc(96px + 22px);min-height:calc(96px + 36px)} }
 /* 원은 작게, 얼굴은 그대로: 그림을 원보다 크게 두고 가장자리를 잘라 낸다 */
-body.helper #sprite{--k:1.4;--fx:.46;--fy:.46}
+body.helper #sprite{--k:1.4;--fx:.45;--fy:.46;justify-content:flex-start}
 body.helper #sprite #spr,body.helper #sprite #svid{flex:0 0 auto;width:calc(var(--face) * var(--k));height:calc(var(--face) * var(--k));margin:0;margin-left:calc(var(--face) / 2 - var(--face) * var(--k) * var(--fx));margin-top:calc(var(--face) / 2 - var(--face) * var(--k) * var(--fy));align-self:flex-start;max-height:none;max-width:none}
 /* 다시 듣기 줄은 낮게 */
 body.vn #player{padding:5px 10px 4px}
