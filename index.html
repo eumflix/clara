@@ -145,10 +145,19 @@ body.vn #dock .link,body.vn #dock .hint{text-shadow:0 1px 3px rgba(0,0,0,.6)}
 /* 클라라 얼굴: 질문 상자 왼쪽 안에 크게 */
 body.helper #sprite{--face:120px;--zoom:16px;z-index:8;width:var(--face);height:var(--face);left:max(22px,calc(50% - 348px));bottom:calc(env(safe-area-inset-bottom,0px) + 22px)}
 body.helper #vn{padding:24px 14px 12px calc(120px + 26px);min-height:calc(120px + 36px)}
+/* 글이 길면 얼굴 위쪽 빈 곳까지 글을 채운다(vnWrap): 얼굴 자리만 비워 두고 왼쪽 여백을 없앤다 */
+body.helper #vn.wrap{padding-left:14px}
+body.helper #vn.wrap .vnme{display:flow-root}
+.fz0{float:left;width:0}.fz{float:left;clear:left}
 body.helper #vnname{left:14px}
-@media (max-width:380px){ body.helper #sprite{--face:96px;--zoom:12px} body.helper #vn{padding-left:calc(96px + 22px);min-height:calc(96px + 36px)} }
+@media (max-width:380px){ body.helper #sprite{--face:96px;--zoom:12px} body.helper #vn{padding-left:calc(96px + 22px);min-height:calc(96px + 36px)} body.helper #vn.wrap{padding-left:14px} }
 /* 원은 작게, 얼굴은 그대로: 그림을 원보다 크게 두고 가장자리를 잘라 낸다 */
-body.helper #sprite{--k:1.4;--fx:.45;--fy:.46;justify-content:flex-start}
+body.helper #sprite{--k:1.4;--fx:.452;--fy:.44;justify-content:flex-start}
+/* 표정 사진마다 얼굴 위치가 조금씩 달라 따로 맞춘다(두 눈과 입의 가운데를 원 가운데로) */
+body.helper #sprite[data-face=smile]{--fx:.452}
+body.helper #sprite[data-face=point]{--fx:.462;--fy:.43}
+/* 표정 영상(img/clara_b_*.mp4)은 얼굴 가운데로 미리 잘라 두었다: 가운데 맞춤, 조금만 확대 */
+body.helper #sprite #svid{--k:1.1;--fx:.5;--fy:.5}
 body.helper #sprite #spr,body.helper #sprite #svid{flex:0 0 auto;width:calc(var(--face) * var(--k));height:calc(var(--face) * var(--k));margin:0;margin-left:calc(var(--face) / 2 - var(--face) * var(--k) * var(--fx));margin-top:calc(var(--face) / 2 - var(--face) * var(--k) * var(--fy));align-self:flex-start;max-height:none;max-width:none}
 /* 다시 듣기 줄은 낮게 */
 body.vn #player{padding:5px 10px 4px}
@@ -3113,6 +3122,7 @@ function renderStudentShell(app){
   $('#logbtn').onclick=openLog;
   Voice.btn(); $('#sndbtn').onclick=()=>Voice.toggle();
   document.addEventListener('pointerdown',()=>Voice.unlock(),{capture:true});
+  Awake.start();
   if('ResizeObserver' in window) new ResizeObserver(fitStage).observe($('#vn'));
   setFace('smile'); fitStage();
   iosPlaybackSession();
@@ -3136,11 +3146,13 @@ async function firstImg(bases){ for(const b of bases) for(const e of ['jpg','png
    png가 아닌 그림·영상은 배경이 있는 사진으로 보고 화면을 가득 채워 보여 준다(투명 png는 서 있는 모습). */
 async function setFace(n){
   if(n!==setFace.cur){ setFace.cur=n; Voice.exclaim(n); }
+  if($('#sprite')) $('#sprite').dataset.face=n;
   const sp=$('#sprite'), s=$('#spr'), v=$('#svid'); if(!sp) return;
   const vu=(await probeVid(`img/clara_${OUT}_${n}.mp4`))||(await probeVid(`img/clara_${OUT}_idle.mp4`));
   if(vu){
     sp.classList.add('photo'); s.hidden=true; v.hidden=false;
     if(v.getAttribute('src')!==vu){ v.setAttribute('src',vu); v.muted=true; v.play().catch(()=>{}); }
+    if(!setFace.pre){ setFace.pre=1; ['normal','smile','point'].forEach(f=>fetch(`img/clara_${OUT}_${f}.mp4`).catch(()=>{})); } /* 표정이 바뀔 때 빈 원이 보이지 않게 미리 받아 둔다 */
     fitStage(); return;
   }
   v.hidden=true; v.removeAttribute('src'); s.hidden=false;
@@ -3174,6 +3186,16 @@ function fitStage(){
   fitBoard();
   const s=$('#spr'), vd=$('#svid'); const vis=(LOOK==='helper'||sp.clientHeight>=110)?'visible':'hidden'; if(s) s.style.visibility=vis; if(vd) vd.style.visibility=vis;
 }
+/* ---------- 화면 켜짐 유지 ----------
+   음악을 듣는 동안 화면이 어두워지거나 꺼지지 않게 한다(Screen Wake Lock: 안드로이드 크롬·삼성 인터넷, 아이폰 iOS 16.4+).
+   다른 앱에 갔다 오면 풀리므로 돌아올 때 다시 건다. 지원하지 않는 브라우저에서는 조용히 넘어간다. */
+const Awake={lock:null,on:false,
+  async get(){ if(!this.on||this.lock||document.hidden||!('wakeLock' in navigator)) return; try{ this.lock=await navigator.wakeLock.request('screen'); this.lock.addEventListener('release',()=>{ this.lock=null; }); }catch(e){} },
+  start(){ if(this.on) return; this.on=true; this.get();
+    document.addEventListener('visibilitychange',()=>{ if(!document.hidden) this.get(); });
+    document.addEventListener('pointerdown',()=>this.get(),{capture:true}); },
+  stop(){ this.on=false; try{ this.lock&&this.lock.release(); }catch(e){} this.lock=null; }
+};
 /* ---------- 클라라 말소리 ----------
    타이핑할 때 작은 '톡' 소리(앱 안에서 만든 짧은 소리, 따로 파일 없음).
    감탄사: voice/표정_1.mp3 ~ voice/표정_3.mp3 (표정: normal·smile·point) 파일을 넣으면 표정이 바뀔 때 하나를 골라 들려준다. 없으면 조용히 넘어간다.
@@ -3248,9 +3270,35 @@ function vnPage(m,instant,cb){
   const p=document.createElement('div'); p.className='vnl';
   p.innerHTML=(m.label?`<span class="steptag">${esc(m.label)}</span>`:'')+m.html;
   b.appendChild(p);
+  vnWrap(big);
   if(instant||big){ b.scrollTop=big?0:b.scrollHeight; if(cb) cb(); } else typeIn(p,cb);
   fitStage();
 }
+/* 얼굴은 상자 왼쪽 아래에 고정. 글 전체(타자 치기 전)로 높이를 재서, 얼굴 자리(맨 아래 왼쪽)만 떠 있는 빈 칸으로 비우고
+   그 위는 상자 너비를 다 쓴다. 글이 상자보다 길어 스크롤이 생기면 예전처럼 왼쪽 여백을 둔다. */
+function vnWrap(big){
+  const v=$('#vn'), b=$('#vnbody'), sp=$('#sprite'); if(!v||!b) return;
+  b.querySelectorAll('.fz0,.fz').forEach(e=>e.remove());
+  v.classList.remove('wrap');
+  if(big||!document.body.classList.contains('helper')||!sp||sp.hidden||!sp.offsetWidth) return;
+  v.classList.add('wrap');
+  const z0=document.createElement('i'), z=document.createElement('i'); z0.className='fz0'; z.className='fz';
+  b.prepend(z0,z);
+  const sr=sp.getBoundingClientRect(), vr=v.getBoundingClientRect();
+  z.style.width=Math.max(0,sr.right-b.getBoundingClientRect().left+12)+'px';
+  const D=vr.bottom-parseFloat(getComputedStyle(v).paddingBottom)-sr.top+6; /* 상자 글 영역 아래에서 얼굴 위까지 */
+  const textH=()=>{ const top=b.getBoundingClientRect().top-b.scrollTop; let m=0;
+    for(const e of b.children){ if(e===z0||e===z) continue; m=Math.max(m,e.getBoundingClientRect().bottom+parseFloat(getComputedStyle(e).marginBottom||0)-top); } return m; };
+  z0.style.height='0px'; z.style.height='9999px';
+  let T=textH();
+  if(T<=D){ z.style.height=Math.ceil(T)+'px'; }
+  else for(let n=0;n<5;n++){ /* 빈 칸 위치가 바뀌면 줄바꿈도 바뀌므로 몇 번 맞춘다 */
+    const h=Math.max(0,Math.round(T-D)); z0.style.height=h+'px'; z.style.height=Math.ceil(D)+'px';
+    const T2=textH(); if(Math.abs(T2-T)<2) break; T=T2;
+  }
+  if(b.scrollHeight>b.clientHeight+2){ z0.remove(); z.remove(); v.classList.remove('wrap'); }
+}
+addEventListener('resize',()=>{ clearTimeout(vnWrap.t); vnWrap.t=setTimeout(()=>vnWrap($('#vn')&&$('#vn').classList.contains('big')),150); });
 function vnTap(){
   if(VN.skip){ VN.skip(); return; }
   if(VN.t){ clearTimeout(VN.t); VN.t=0; VN.busy=false; vnPump(); }
