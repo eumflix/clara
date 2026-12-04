@@ -2790,6 +2790,12 @@ function composerKeys(info){
   normTxt(info.composer).split(' ').filter(x=>/^[a-z]{4,}$/.test(x)).forEach(x=>out.includes(x)||out.push(x));
   return out;
 }
+/* 곡 별명은 언어마다 다르게 적힌다(Alla Turca = Turkish March 등) */
+const NICK_ALIAS={turca:['turkish','turkischer','turque'],turkish:['turca'],moonlight:['mondschein','quasi una fantasia'],pathetique:['pathetic','grande sonate pathetique'],primavera:['spring'],spring:['primavera','fruhling'],inverno:['winter'],winter:['inverno'],estate:['summer'],summer:['estate'],autunno:['autumn'],autumn:['autunno'],eroica:['heroic'],emperor:['kaiser'],surprise:['paukenschlag'],unfinished:['unvollendete'],elise:['elise'],trout:['forelle'],forelle:['trout'],nutcracker:['casse noisette','shchelkunchik'],pastoral:['pastorale'],pastorale:['pastoral']};
+/* 악장 번호: III. / 3rd movement / movement 3 / mvt 3 / 3악장 */
+function movNum(t){ t=String(t||''); const R={i:1,ii:2,iii:3,iv:4,v:5,vi:6};
+  let m=t.match(/(?:^|[\s_(\-–])(I{1,3}|IV|VI?|V)\.(?=[\s_])/); if(m) return R[m[1].toLowerCase()];
+  m=t.match(/(\d)\s*(?:st|nd|rd|th)[\s_]*(?:movement|mvt)/i)||t.match(/(?:movement|mvt\.?)[\s_]*(\d)/i)||t.match(/(\d)\s*악장/); return m?+m[1]:0; }
 function fitsCard(c,s,name,page){
   const info=c.info||{}, meta=k=>plainMeta(page||{},k);
   const head=normTxt(String(name).replace(/\.[a-z0-9]+$/i,'')+' '+meta('ObjectName'));
@@ -2799,9 +2805,12 @@ function fitsCard(c,s,name,page){
   const work=normTxt([info.work_en,info.piece].filter(Boolean).join(' '));
   const cat=[...work.matchAll(/\b(op|opus|k|kv|bwv|rv|hob|woo)\s*(\d+)/g)].map(m=>m[2]);
   const GEN=/^(sonata|sonate|piano|movement|symphony|concerto|major|minor|number|first|second|third|allegro|adagio|andante|presto|largo|suite|from|with|solo|string|violin)$/;
-  const words=normTxt(info.work_en).split(' ').filter(x=>x.length>=5&&!GEN.test(x)&&!comp.includes(x));
+  const words0=normTxt(info.work_en).split(' ').filter(x=>x.length>=5&&!GEN.test(x)&&!comp.includes(x));
+  const words=words0.concat(...words0.map(w=>NICK_ALIAS[w]||[]));
   if(cat.length||words.length){ const catOk=cat.some(n=>new RegExp('\\b(op|opus|k|kv|bwv|rv|hob|woo)\\s*'+n+'\\b').test(all)); const wOk=words.some(w=>all.includes(w));
     if(!catOk&&!wOk) return {ok:false,why:'곡 이름·작품 번호가 맞지 않는 녹음'}; }
+  const want=movNum(info.work_en)||movNum(info.piece), got=movNum(String(name).replace(/_/g,' ')+' '+meta('ObjectName'));
+  if(want&&got&&want!==got) return {ok:false,why:'다른 악장의 녹음'};
   const allow=[info.ensemble,info.ensemble_en,info.piece,info.work_en,s&&s.commons].join(' ').toLowerCase();
   const hasAny=Object.values(INSTR).some(r=>r.test(allow));
   if(hasAny){ const bad=Object.keys(INSTR).filter(k=>INSTR[k].test(head)&&!INSTR[k].test(allow)); if(bad.length) return {ok:false,why:'원곡에 없는 악기('+bad.join(', ')+') 연주'}; }
@@ -2893,6 +2902,7 @@ async function rerollSection(i,row){
   const oldD=s.commons?await durationOf(s.commons):0;
   const cands=[]; (s.commons_alt||[]).forEach(n=>cands.push({name:n}));
   try{ let fit=0; for(const q of searchQueries(c,s).slice(0,6)){ const res=await commonsSearch(q); res.forEach(p=>{ const n=p.title.replace(/^File:/,'').replace(/ /g,'_'); if(cands.some(x=>x.name===n)) return; const ok=fitsCard(c,s,n,p).ok; if(ok) fit++; cands.push({name:n,p}); }); if(fit>=6) break; } }catch(e){ if(e&&e.busy){ note('위키미디어에 요청이 몰려 잠시 거절됐어요. 1~2분 뒤 [음원 확인]을 다시 누르거나, 아래 \'내 구글 드라이브에서 가져오기\'를 써 주세요.'); return false; } }
+  { const nw=normTxt(((c.info||{}).work_en)||'').split(' ').filter(x=>x.length>=5); const al=nw.concat(...nw.map(w=>NICK_ALIAS[w]||[])); const sc=x=>al.some(w=>normTxt(x.name).includes(w))?0:1; cands.sort((a,b)=>sc(a)-sc(b)); }
   for(const cd of cands){
     if(tried.has(cd.name)||isMidi(cd.name)) continue; tried.add(cd.name);
     if(!cd.p){ try{ cd.p=(await commonsInfo([cd.name]))[0]; }catch(e){} }
