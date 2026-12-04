@@ -98,8 +98,6 @@ body.vn #app{max-width:none;padding:0}
 body.helper #sprite{left:max(22px,calc(50% - 348px));right:auto;top:auto;width:84px;height:84px;bottom:calc(var(--dockh,0px) + var(--boxh,0px) - 30px);z-index:5;border-radius:50%;overflow:hidden;border:3px solid #fff;box-shadow:0 4px 14px rgba(20,10,50,.4);background:#d9cdf5;align-items:stretch;pointer-events:auto}
 body.helper #sprite #spr,body.helper #sprite #svid{width:100%;height:100%;max-width:none;object-fit:cover;object-position:50% 36%;-webkit-mask-image:none;mask-image:none;filter:none}
 body.helper #sprite.photo #spr,body.helper #sprite.photo #svid{object-position:50% 20%}
-body.helper #vnname{left:108px}
-body.helper #vn{padding-top:36px}
 #svid{display:block}#svid[hidden],#spr[hidden]{display:none}
 #sprite.photo #spr.in{animation:sprin .4s ease-out,breathe 6s ease-in-out .4s infinite;transform-origin:50% 100%}
 body.helper #sprite.photo #spr.in{animation:sprin .4s ease-out}
@@ -129,6 +127,26 @@ body.vn #dock .warn{color:#ffd9c2}body.vn #dock .ok{color:#c9f3d8}
 body.vn #dock .btn{background:linear-gradient(135deg,#8a63d8,#c562a8)}
 body.vn #dock .btn:disabled{opacity:.45}
 body.vn #dock textarea,body.vn #dock input{border-color:transparent;box-shadow:0 2px 8px rgba(0,0,0,.18)}
+/* 질문 상자(클라라 말)는 화면 맨 아래에 고정, 보기는 그 위에 쌓는다. 보기는 5개쯤 보이고 나머지는 스크롤 */
+body.vn #vn{bottom:env(safe-area-inset-bottom,0px)}
+body.vn #dock{bottom:calc(var(--boxh,0px) + env(safe-area-inset-bottom,0px));background:none;-webkit-backdrop-filter:none;backdrop-filter:none;border-top:0;padding:8px 14px 2px;max-height:calc(var(--vh,100vh) - var(--plh,0px) - var(--boxh,0px) - 24px)}
+body.vn #dock{display:flex;flex-direction:column}
+body.vn #dock>*{flex:0 0 auto;width:100%}
+body.vn #dock .opts{flex:0 1 auto;min-height:0;max-height:min(290px,40vh);overflow:auto;padding:2px;-webkit-overflow-scrolling:touch}
+body.vn #vnbody{max-height:min(42vh,calc(var(--vh,100vh) - var(--plh,0px) - 210px))}
+body.vn #dock .link,body.vn #dock .hint{text-shadow:0 1px 3px rgba(0,0,0,.6)}
+/* 클라라 얼굴: 질문 상자 왼쪽 안에 크게 */
+body.helper #sprite{--face:112px;width:var(--face);height:var(--face);left:max(22px,calc(50% - 348px));bottom:calc(env(safe-area-inset-bottom,0px) + 22px)}
+body.helper #vn{padding:24px 14px 12px calc(112px + 26px);min-height:calc(112px + 36px)}
+body.helper #vnname{left:14px}
+@media (max-width:380px){ body.helper #sprite{--face:92px} body.helper #vn{padding-left:calc(92px + 22px);min-height:calc(92px + 36px)} }
+/* 다시 듣기 줄은 낮게 */
+body.vn #player{padding:5px 10px 4px}
+body.vn .pl{gap:5px}
+body.vn .prow{padding:0 10px 0 2px;border-radius:10px}
+body.vn .prow .pbtn{padding:3px 8px}
+body.vn .seek{height:20px}
+body.vn .credit{margin-top:2px}
 </style>
 </head>
 <body>
@@ -2967,7 +2985,7 @@ async function startStudent(app){
   St=St||{v:APP,si:0,log:[],a:{},g:{lv:0,lf:0,sp:0,ps:0},plays:{},seed:Math.floor(Math.random()*1e9),sent:false};
   buildSteps();
   renderStudentShell(app);
-  if(P.get('test')){ const rb=document.createElement('button'); rb.type='button'; rb.className='btn ghost small'; rb.textContent='🔄 처음부터 하기 (테스트용)'; rb.style.cssText='position:fixed;right:8px;bottom:calc(8px + var(--dockh,0px));z-index:9;opacity:.85'; rb.onclick=()=>{ if(!confirm('이 기기에 저장된 진행 상황을 지우고 처음부터 다시 할까요?')) return; save.off=true; lsDel(KEY); location.reload(); }; document.body.appendChild(rb); }
+  if(P.get('test')){ const rb=document.createElement('button'); rb.type='button'; rb.className='btn ghost small'; rb.textContent='🔄 처음부터 하기 (테스트용)'; rb.style.cssText='position:fixed;right:8px;top:calc(var(--plh,0px) + 6px);z-index:9;opacity:.7'; rb.onclick=()=>{ if(!confirm('이 기기에 저장된 진행 상황을 지우고 처음부터 다시 할까요?')) return; save.off=true; lsDel(KEY); location.reload(); }; document.body.appendChild(rb); }
   if(St.si>0){ replayLog(); guardStart(); timerStart(); }
   runStep();
 }
@@ -3084,18 +3102,24 @@ const Voice={
     const w=(o,t)=>{ for(let i=0;i<t.length;i++) d.setUint8(o+i,t.charCodeAt(i)); };
     w(0,'RIFF'); d.setUint32(4,36+n*2,true); w(8,'WAVE'); w(12,'fmt '); d.setUint32(16,16,true); d.setUint16(20,1,true); d.setUint16(22,1,true);
     d.setUint32(24,sr,true); d.setUint32(28,sr*2,true); d.setUint16(32,2,true); d.setUint16(34,16,true); w(36,'data'); d.setUint32(40,n*2,true);
-    for(let i=0;i<n;i++){ const t=i/sr, f=freq*(1+0.18*(i/n)), env=Math.min(1,i/(sr*0.004))*Math.pow(1-i/n,2.2);
-      const x=Math.sin(2*Math.PI*f*t)+0.25*Math.sin(4*Math.PI*f*t); d.setInt16(44+i*2,Math.max(-1,Math.min(1,x*amp*env))*32767,true); }
+    /* 나무 실로폰(마림바)처럼 둥근 소리: 기본음 + 빨리 사라지는 높은 배음, 소리 안에서 음이 살짝 내려간다 */
+    let ph=0,ph4=0; for(let i=0;i<n;i++){ const r=i/n, f=freq*(1-0.06*r), env=Math.min(1,i/(sr*0.006))*Math.exp(-r*4.2);
+      ph+=2*Math.PI*f/sr; ph4+=2*Math.PI*f*3.9/sr;
+      const x=Math.sin(ph)+0.22*Math.sin(ph4)*Math.exp(-r*14); d.setInt16(44+i*2,Math.max(-1,Math.min(1,x*amp*env))*32767,true); }
     let s=''; const u=new Uint8Array(b); for(let i=0;i<u.length;i++) s+=String.fromCharCode(u[i]); return 'data:audio/wav;base64,'+btoa(s);
   },
-  init(){ if(this.pool.length) return; const fs=[740,830,880,988,1047];
-    for(let i=0;i<6;i++){ const a=document.createElement('audio'); a.setAttribute('playsinline',''); a.preload='auto'; a.src=this.wav(fs[i%fs.length],45,0.16); this.pool.push(a); } },
+  fs:[587,523,494,440,392], /* 높은 음 → 낮은 음 */
+  init(){ if(this.pool.length) return;
+    this.fs.forEach(f=>{ const set=[]; for(let j=0;j<2;j++){ const a=document.createElement('audio'); a.setAttribute('playsinline',''); a.preload='auto'; a.src=this.wav(f,70,0.13); set.push(a); } this.pool.push(set); }); },
+  line(){ this.n=0; },
   unlock(){ if(this.ready) return; this.ready=true; this.init(); iosPlaybackSession();
-    this.pool.forEach(a=>{ a.muted=true; const p=a.play(); if(p&&p.then) p.then(()=>{ a.pause(); a.currentTime=0; a.muted=false; }).catch(()=>{ a.muted=false; }); else a.muted=false; }); },
+    this.pool.flat().forEach(a=>{ a.muted=true; const p=a.play(); if(p&&p.then) p.then(()=>{ a.pause(); a.currentTime=0; a.muted=false; }).catch(()=>{ a.muted=false; }); else a.muted=false; }); },
   busy(){ return typeof Player!=='undefined'&&Player.cur; },
   blip(ch){ if(!this.on||!this.ready||this.busy()||!/[^\s.,!?…~·:;()\[\]"'’”“-]/.test(ch||'')) return;
-    const now=performance.now(); if(now-this.last<70) return; this.last=now;
-    const a=this.pool[(this.k=(this.k+1+Math.floor(Math.random()*2))%this.pool.length)]; try{ a.currentTime=0; a.play().catch(()=>{}); }catch(e){} },
+    const now=performance.now(); if(now-this.last<90) return; this.last=now;
+    /* 한 문장 안에서 처음은 높고 갈수록 조금씩 낮아진다(말하듯), 약간의 흔들림 */
+    const step=Math.min(this.fs.length-1,Math.floor((this.n=(this.n||0)+1)/5)), j=Math.max(0,Math.min(this.fs.length-1,step+(Math.random()<.3?(Math.random()<.5?-1:1):0)));
+    const set=this.pool[j], a=set[(this.k=(this.k+1)%set.length)]; try{ a.currentTime=0; a.play().catch(()=>{}); }catch(e){} },
   async exclaim(face){ if(!this.on||!this.ready||this.busy()) return;
     const list=this.ex[face]||(this.ex[face]=(async()=>{ const out=[]; for(let i=1;i<=3;i++){ const u=`voice/${face}_${i}.mp3`; try{ const r=await fetch(u,{method:'HEAD'}); if(r.ok) out.push(u); else break; }catch(e){ break; } } return out; })());
     const us=await list; if(!us.length) return;
@@ -3104,6 +3128,7 @@ const Voice={
   toggle(){ this.on=!this.on; lsSet('clara-snd',this.on?1:0); this.unlock(); this.btn(); toast(this.on?'클라라 말소리를 켰어요.':'클라라 말소리를 껐어요.'); }
 };
 function typeIn(el,cb){
+  Voice.line();
   const nodes=[], w=document.createTreeWalker(el,NodeFilter.SHOW_TEXT);
   while(w.nextNode()) nodes.push(w.currentNode);
   const full=nodes.map(n=>n.nodeValue); nodes.forEach(n=>n.nodeValue='');
