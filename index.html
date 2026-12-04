@@ -120,8 +120,14 @@ body.vn #player>*{max-width:720px;margin-left:auto;margin-right:auto}
 body.vn .credit{color:#d9cdf5}
 body.vn #guardchip{bottom:calc(var(--dockh,0px) + var(--boxh,0px) + 14px)}
 body.vn #dock{background:rgba(28,20,62,.66);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);border-top:1px solid rgba(255,255,255,.18)}
-body.vn #dock .opt{background:rgba(255,255,255,.94);border:1px solid #fff;box-shadow:0 2px 8px rgba(0,0,0,.18);border-radius:14px;padding:8px 14px}
+body.vn #dock .opt{background:rgba(255,255,255,.94);border:1px solid #fff;box-shadow:0 2px 8px rgba(0,0,0,.18);border-radius:12px;padding:5px 12px;line-height:1.4}
+body.vn #dock .opts{gap:5px}
 body.vn #dock .opt:active{background:#efe6ff}
+.segtabs{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 6px}
+.segt{flex:1 1 0;min-width:0;border:2px solid rgba(255,255,255,.5);background:rgba(255,255,255,.18);color:#fff;border-radius:12px;padding:4px 10px;font:inherit;font-size:.88rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer;text-align:left}
+.segt b{margin-right:2px}
+.segt.done{background:rgba(255,255,255,.32)}
+.segt.on{background:#fff;color:#4b2fa0;border-color:#fff;box-shadow:0 0 0 3px rgba(197,98,168,.55)}
 body.vn #dock .link,body.vn #dock .hint{color:#eadfff}
 body.vn #dock .warn{color:#ffd9c2}body.vn #dock .ok{color:#c9f3d8}
 body.vn #dock .btn{background:linear-gradient(135deg,#8a63d8,#c562a8)}
@@ -137,10 +143,12 @@ body.vn #dock .opts{flex:0 1 auto;min-height:0;max-height:min(290px,40vh);overfl
 body.vn #vnbody{max-height:min(42vh,calc(var(--vh,100vh) - var(--plh,0px) - 210px))}
 body.vn #dock .link,body.vn #dock .hint{text-shadow:0 1px 3px rgba(0,0,0,.6)}
 /* 클라라 얼굴: 질문 상자 왼쪽 안에 크게 */
-body.helper #sprite{--face:136px;z-index:8;width:var(--face);height:var(--face);left:max(22px,calc(50% - 348px));bottom:calc(env(safe-area-inset-bottom,0px) + 22px)}
-body.helper #vn{padding:24px 14px 12px calc(136px + 26px);min-height:calc(136px + 36px)}
+body.helper #sprite{--face:120px;--zoom:16px;z-index:8;width:var(--face);height:var(--face);left:max(22px,calc(50% - 348px));bottom:calc(env(safe-area-inset-bottom,0px) + 22px)}
+body.helper #vn{padding:24px 14px 12px calc(120px + 26px);min-height:calc(120px + 36px)}
 body.helper #vnname{left:14px}
-@media (max-width:380px){ body.helper #sprite{--face:108px} body.helper #vn{padding-left:calc(108px + 22px);min-height:calc(108px + 36px)} }
+@media (max-width:380px){ body.helper #sprite{--face:96px;--zoom:12px} body.helper #vn{padding-left:calc(96px + 22px);min-height:calc(96px + 36px)} }
+/* 원은 작게, 얼굴은 그대로: 그림을 원보다 크게 두고 가장자리를 잘라 낸다 */
+body.helper #sprite #spr,body.helper #sprite #svid{flex:0 0 auto;width:calc(100% + var(--zoom));height:calc(100% + var(--zoom));margin:calc(var(--zoom) / -2)}
 /* 다시 듣기 줄은 낮게 */
 body.vn #player{padding:5px 10px 4px}
 body.vn .pl{gap:5px}
@@ -3224,13 +3232,20 @@ function askText(opts){
 function askChoice(o){
   /* o: {opts, free(bool), more[], easy, onDone(text,{picked}) , note} */
   let shown=o.opts.slice();
+  /* o.per: ['㉠','㉡'] 이면 부분마다 하나씩 고른다(위 단추로 부분을 바꾼다). 다 고르면 '㉠ 기쁨 · ㉡ 긴장'으로 넘긴다 */
+  const per=o.per&&o.per.length>1?o.per:null, pick={}; let cur=per?per[0]:'';
+  const choose=(t,meta)=>{ if(!per){ o.onDone(t,meta); return; }
+    pick[cur]=t; const left=per.filter(m=>!pick[m]);
+    if(!left.length){ o.onDone(per.map(m=>m+' '+pick[m]).join(' · '),Object.assign({},meta,{per:Object.assign({},pick)})); return; }
+    cur=left[0]; draw(); };
   const draw=()=>{
-    const d=dock(`<div class="opts">${shown.map((t,i)=>`<button class="opt" type="button" data-i="${i}"><b>${i+1}</b> ${o.sw&&o.sw(t)?`<span class="sw" style="background:${o.sw(t)}"></span>`:''}${esc(t)}</button>`).join('')}</div>
+    const d=dock(`${per?`<div class="segtabs">${per.map(m=>`<button type="button" class="segt${m===cur?' on':''}${pick[m]?' done':''}" data-m="${m}"><b>${m}</b>${pick[m]?` ${esc(pick[m])}`:' 고르는 중'}</button>`).join('')}</div>`:''}<div class="opts">${shown.map((t,i)=>`<button class="opt" type="button" data-i="${i}"><b>${i+1}</b> ${o.sw&&o.sw(t)?`<span class="sw" style="background:${o.sw(t)}"></span>`:''}${esc(t)}</button>`).join('')}</div>
       ${o.free?`<div class="inrow"><textarea id="ta" rows="1" placeholder="직접 써도 돼요"></textarea><button class="btn send" id="sendT" type="button">보내기</button></div>`:''}
       <div class="row sm">${o.easy?'<button class="link" id="easyB" type="button">잘 모르겠어요</button>':''}${o.more&&o.more.length&&shown.length<o.opts.length+o.more.length?'<button class="link" id="moreB" type="button">더보기</button>':''}</div>`);
-    d.querySelectorAll('.opt').forEach(b=>b.onclick=()=>o.onDone(shown[+b.dataset.i],{picked:true}));
+    d.querySelectorAll('.opt').forEach(b=>b.onclick=()=>choose(shown[+b.dataset.i],{picked:true}));
+    d.querySelectorAll('.segt').forEach(b=>b.onclick=()=>{ cur=b.dataset.m; draw(); });
     if(o.free){ const ta=$('#ta',d); ta.addEventListener('paste',()=>{St.g.ps++;save();});
-      const send=()=>{ const v=ta.value.trim(); if(!v||!meaningful(v)){ say(T('답이 비어 있어요. 보기에서 고르거나 직접 적어 주세요.','답이 비어 있어요. 보기에서 고르거나 직접 적어 주세요.')); return; } o.onDone(v,{picked:false}); };
+      const send=()=>{ const v=ta.value.trim(); if(!v||!meaningful(v)){ say(T('답이 비어 있어요. 보기에서 고르거나 직접 적어 주세요.','답이 비어 있어요. 보기에서 고르거나 직접 적어 주세요.')); return; } choose(v,{picked:false}); };
       $('#sendT',d).onclick=send; ta.addEventListener('keydown',e=>{ if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();send();} }); }
     if(o.easy) $('#easyB',d).onclick=()=>{ me('잘 모르겠어요'); say(o.easy); };
     const mb=$('#moreB',d); if(mb) mb.onclick=()=>{ me('더보기'); shown=o.opts.concat(o.more); say(T(`보기를 ${o.opts.length+1}번부터 더 보여 줄게요.`,`보기를 ${o.opts.length+1}번부터 더 보여 줄게요.`)); draw(); };
@@ -3286,15 +3301,17 @@ function runStep(){
   }
   Player.onDone=null;
   if(id==='s1'){
-    Q(T('이 음악을 손으로 만질 수 있다면, 온도와 느낌이 어떨까요? 보기에서 고르거나 직접 써도 돼요.','이 음악을 손으로 만질 수 있다면, 온도와 느낌이 어떨까요? 떠오르는 대로 골라도, 직접 써도 좋아요.'),'Step 1');
-    askChoice({opts:S1_OPTS,more:S1_MORE,free:true,easy:T('쉽게 물어볼게요. 이 음악이 하나의 물건이라면 차가울까요, 따뜻할까요? 만졌을 때 부드러울까요, 거칠까요?','이렇게 생각해 보세요. 이 음악이 하나의 물건이라면 차가울까요, 따뜻할까요? 만졌을 때 부드러울까요, 거칠까요?'),
-      onDone:t=>{ St.a.s1=t; me(t); say(ack()); next(); }});
+    const perHint=C.sections.length>1?`<br><small>${C.sections.map(s=>s.m).join('·')} 부분마다 하나씩 골라 주세요. 위의 단추로 부분을 바꿀 수 있어요.</small>`:'';
+    Q(T('이 음악을 손으로 만질 수 있다면, 온도와 느낌이 어떨까요? 보기에서 고르거나 직접 써도 돼요.','이 음악을 손으로 만질 수 있다면, 온도와 느낌이 어떨까요? 떠오르는 대로 골라도, 직접 써도 좋아요.')+perHint,'Step 1');
+    askChoice({per:C.sections.map(s=>s.m),opts:S1_OPTS,more:S1_MORE,free:true,easy:T('쉽게 물어볼게요. 이 음악이 하나의 물건이라면 차가울까요, 따뜻할까요? 만졌을 때 부드러울까요, 거칠까요?','이렇게 생각해 보세요. 이 음악이 하나의 물건이라면 차가울까요, 따뜻할까요? 만졌을 때 부드러울까요, 거칠까요?'),
+      onDone:(t,mt)=>{ St.a.s1=t; if(mt&&mt.per) St.a.s1m=mt.per; me(t); say(ack()); next(); }});
     return;
   }
   if(id==='s2'){
-    Q(T('이 음악의 느낌을 한 단어로 정한다면 무엇일까요? 보기에서 고르거나 직접 써도 돼요.','이 음악의 느낌을 한 단어로 정한다면 무엇일까요? 편하게 골라 주세요.'),'Step 2');
-    askChoice({opts:S2_OPTS,more:S2_MORE,free:true,easy:T('쉽게 물어볼게요. 이 음악을 들을 때 어떤 기분이 드나요? 그 기분을 한 단어로 말해 보세요.','이렇게 생각해 보세요. 이 음악을 들을 때 어떤 기분이 드나요? 그 기분을 한 단어로 말해 보세요.'),
-      onDone:t=>{ St.a.s2=t; me(t); say(ack()); next(); }});
+    const perHint=C.sections.length>1?`<br><small>${C.sections.map(s=>s.m).join('·')} 부분마다 하나씩 골라 주세요.</small>`:'';
+    Q(T('이 음악의 느낌을 한 단어로 정한다면 무엇일까요? 보기에서 고르거나 직접 써도 돼요.','이 음악의 느낌을 한 단어로 정한다면 무엇일까요? 편하게 골라 주세요.')+perHint,'Step 2');
+    askChoice({per:C.sections.map(s=>s.m),opts:S2_OPTS,more:S2_MORE,free:true,easy:T('쉽게 물어볼게요. 이 음악을 들을 때 어떤 기분이 드나요? 그 기분을 한 단어로 말해 보세요.','이렇게 생각해 보세요. 이 음악을 들을 때 어떤 기분이 드나요? 그 기분을 한 단어로 말해 보세요.'),
+      onDone:(t,mt)=>{ St.a.s2=t; if(mt&&mt.per) St.a.s2m=mt.per; me(t); say(ack()); next(); }});
     return;
   }
   if(id==='s3pick'){
@@ -3336,7 +3353,8 @@ function runStep(){
     return;
   }
   if(id==='s9'){
-    const kw=[St.a.s1,St.a.s2,(St.a.it||{})['6-2'],St.a.s8s].filter(Boolean);
+    const vals=(k)=>St.a[k+'m']?Object.values(St.a[k+'m']):[St.a[k]];
+    const kw=[...vals('s1'),...vals('s2'),(St.a.it||{})['6-2'],St.a.s8s].filter((v,i,a)=>v&&a.indexOf(v)===i);
     Q(`${T(`지금까지 ${esc(nm)} 학생이 남긴 낱말들입니다.`,`지금까지 ${esc(nm)} 학생이 남긴 낱말들이에요.`)}<div class="chips">${kw.map(k=>`<span class="chip">${esc(k)}</span>`).join('')}</div>${T('이 낱말들을 바탕으로 나만의 감상평을 써 주세요. 어떤 소리가 어떤 느낌을 주었는지 한 문장 이상 써 보세요.','이 낱말들을 바탕으로 나만의 감상평을 써 주세요. 어떤 소리가 어떤 느낌을 주었는지 한 문장 이상 써 보세요. 천천히 해도 돼요.')}`,'Step 9');
     askText({rows:5,min:20,ph:'나만의 감상평',
       pre:t=>{ /* 쓰기를 거부하면 한 번 더 부탁하고, 그래도 거부하면 빈칸으로 두고 '작성 거부'로 표시한다(대신 문구를 넣지 않는다) */
@@ -3572,7 +3590,8 @@ function showFinal(){
   const info=C.info?`${esc(C.info.composer||'')} ${esc(C.info.piece||'')}`:'오늘의 감상곡';
   const sense=[a.s1&&`이 음악을 만진다면 '${esc(a.s1)}'.`,a.s2&&`한 단어로는 '${esc(a.s2)}'.`,a.s3p&&`감정이 가장 강했던 곳은 ${esc(a.s3p)}${a.s3w?`, 그 이유는 "${esc(a.s3w)}"`:''}.`,ans['6-2']&&`이 음악의 색은 '${esc(ans['6-2'])}'.`,a.s8&&`떠오른 장면(${esc(a.s8s||'')}): ${esc(a.s8)}`].filter(Boolean).join(' ');
   const other=C.sections.length>1?'다른 부분과 나란히 놓고':'처음과 끝을 나란히 놓고';
-  const comment=`${esc(a.nm)} 학생은 이 음악을 '${esc(a.s2||'…')}'(이)라는 낱말로 붙잡았어요. 다음에 다시 들을 때는 ${other} 들어 보세요. 같은 음악에서 또 다른 느낌을 발견할 수 있을 거예요.${T('',' 오늘 함께 들어 줘서 고마워요. 🎹')}`;
+  const word=a.s2m?Object.keys(a.s2m).map(m=>`${m}은 '${esc(a.s2m[m])}'`).join(', '):`이 음악을 '${esc(a.s2||'…')}'`;
+  const comment=`${esc(a.nm)} 학생은 ${word}(이)라는 낱말로 붙잡았어요. 다음에 다시 들을 때는 ${other} 들어 보세요. 같은 음악에서 또 다른 느낌을 발견할 수 있을 거예요.${T('',' 오늘 함께 들어 줘서 고마워요. 🎹')}`;
   const html=`<div class="final">
     <h3>🎹 클라라의 음악 감상 카드</h3>
     <p><b>1. 곡 정보:</b> ${info} / 작성자: ${esc(a.sid)} ${esc(a.nm)}</p>
