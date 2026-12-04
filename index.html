@@ -2825,7 +2825,7 @@ async function commonsSearch(text){
 }
 function plainMeta(p,k){ const v=(((p.imageinfo||[])[0]||{}).extmetadata||{})[k]; return v?String(v.value).replace(/<[^>]*>/g,'').trim():''; }
 function readCardBox(){ try{ return JSON.parse($('#cardIn').value.replace(/^[^{]*/,'').replace(/[^}]*$/,'')); }catch(e){ return null; } }
-function writeCardBox(c){ $('#cardIn').value=JSON.stringify(c,null,1); }
+function writeCardBox(c){ $('#cardIn').value=JSON.stringify(c,(k,v)=>k[0]==='_'?undefined:v,1); }
 let previewA=null;
 function previewPlay(urls,start,end,btn){
   iosPlaybackSession();
@@ -2943,7 +2943,7 @@ async function ensurePlayable(c,canFix,msg){
       if(ok){ c=readCardBox()||c; r=await probeAudio(srcList(c.sections[i]),12000); }
     }
     if(r<0){ bad.push(m); continue; }
-    const dur=probeAudio.dur, sc=c.sections[i];
+    const dur=probeAudio.dur, sc=c.sections[i]; (c._dur=c._dur||{})[m]=dur;
     /* 구간은 최소 40초. 짧거나 녹음 끝을 넘으면 고쳐 둔다 */
     if(c.sections.length>1&&isFinite(dur)&&dur>0){ const st0=+sc.start||0, en0=sc.end!=null?+sc.end:dur, D=Math.floor(dur);
       let st=st0, en=Math.max(en0, st0+MIN_SEG); if(en>D){ const L=en-st; en=D; st=Math.max(0,D-L); }
@@ -2954,6 +2954,12 @@ async function ensurePlayable(c,canFix,msg){
     if(!f.ok&&canFix){ msg(`${m} 녹음이 ${f.why}이라 맞는 녹음을 찾는 중…`); audioCheck.tries={}; rerollSection.why=f.why;
       if(await rerollSection(i,null)){ c=readCardBox()||c; try{ pg=(await commonsInfo([c.sections[i].commons]))[0]; }catch(e){} f=fitsCard(c,c.sections[i],c.sections[i].commons,pg); } }
     if(!f.ok) (c._warn=c._warn||[]).push(`${m}: ${f.why}일 수 있어요. 아래 음원 확인에서 꼭 들어 보세요.`);
+  }
+  /* 가장 긴 구간이 가장 짧은 구간의 1.5배를 넘지 않게 */
+  if(c.sections.length>1&&!bad.length){
+    const len=x=>(x.end!=null?+x.end:((c._dur||{})[x.m]||0))-(+x.start||0), mn=Math.min(...c.sections.map(len)), cap=Math.floor(mn*MAX_RATIO);
+    c.sections.forEach(x=>{ const L=len(x); if(mn>0&&L>cap){ const st=+x.start||0, e0=x.end; x.end=st+cap; (c._warn=c._warn||[]).push(`${x.m}: 다른 부분과 길이를 맞추려고 구간을 ${st}~${e0}초 → ${st}~${x.end}초로 줄였어요(가장 짧은 부분의 1.5배까지).`); } });
+    if(canFix) writeCardBox(c);
   }
   return {c,bad};
 }
@@ -3381,7 +3387,15 @@ function momentOpts(){
 const Player={el:{},cur:null,onDone:null,raf:0,drag:null,pos:{}};
 const oneSec=()=>C.sections.length===1;
 const MIN_SEG=40;
+/* 여러 부분이면 가장 긴 구간이 가장 짧은 구간의 MAX_RATIO배를 넘지 않게 끝을 당긴다 */
+const MAX_RATIO=1.5;
 function segOf(s,a){
+  const b=segBase(s,a); if(oneSec()||b.en==null||C.sections.length<2) return b;
+  const lens=C.sections.map(x=>{ const y=segBase(x,Player.el[x.m]); return y.en==null?Infinity:y.en-y.st; });
+  const cap=Math.min(...lens)*MAX_RATIO; if(isFinite(cap)&&b.en-b.st>cap) b.en=b.st+cap;
+  return b;
+}
+function segBase(s,a){
   const d=a&&isFinite(a.duration)&&a.duration>0?a.duration:null;
   let st=oneSec()?0:(+s.start||0);
   let en=oneSec()?null:(s.end!=null?+s.end:null);
@@ -3643,7 +3657,7 @@ const CARD_PROMPT=`너는 중·고등학교 음악 감상 활동 앱 '클라라'
 [할 일]
 1. 웹 검색으로 곡의 작곡가·정식 곡명·시대/장르·악기 편성·조성·박자·빠르기·형식을 확인한다. 가장 널리 알려진 표준 원곡 편성을 기준으로 한다.
 2. Wikimedia Commons에서 사람이 실제로 연주한 녹음 파일(ogg·oga·opus·mp3·wav·flac, 공개 도메인 또는 CC)을 찾는다. MIDI(.mid) 파일이나 MIDI로 만든 소리는 쓰지 않는다. 반드시 그 작곡가의 그 곡(같은 악장)을 원곡 편성으로 연주한 녹음이어야 한다. 이름이 같은 다른 작곡가의 곡(예: 베토벤 '비창' 소나타 ↔ 차이콥스키 '비창' 교향곡)이나 다른 악기 편곡은 쓰지 않는다. 파일 이름(File: 뒤)을 sections[].commons에, 다른 후보 2~4개를 commons_alt에 적고, credit에 연주자·라이선스·출처를 적는다. 찾지 못하면 그렇다고 말하고 카드를 만들지 않는다.
-3. 구간: 한 부분만 들려줄 때는 구간 1개(앱이 녹음을 처음부터 끝까지 들려준다, start 0, end 없음). 대비되는 부분을 비교할 때는 2~3개(㉠, ㉡, ㉢), 각 40~60초(40초보다 짧으면 안 된다), start·end는 그 녹음 기준 초. 빠르기·조성뿐 아니라 협주곡이면 독주부와 합주부(투티)의 대비, 성악곡이면 독창과 합창의 대비처럼 구성이 다른 부분을 고르는 것도 고려한다.
+3. 구간: 한 부분만 들려줄 때는 구간 1개(앱이 녹음을 처음부터 끝까지 들려준다, start 0, end 없음). 대비되는 부분을 비교할 때는 2~3개(㉠, ㉡, ㉢), 각 40~60초(40초보다 짧으면 안 된다), 가장 긴 구간이 가장 짧은 구간의 1.5배를 넘지 않게, start·end는 그 녹음 기준 초. 빠르기·조성뿐 아니라 협주곡이면 독주부와 합주부(투티)의 대비, 성악곡이면 독창과 합창의 대비처럼 구성이 다른 부분을 고르는 것도 고려한다.
 4. 정답: 문항과 보기는 앱에 고정되어 있다. 보기를 새로 만들지 말고, 아래 보기에서 그 구간에 가장 맞는 번호(1부터)를 key에 적는다. 모든 정답은 1번에서 확인한 사실과 그 구간의 실제 소리에 근거한다. 확실하지 않거나 이 곡에 맞지 않는 질문은 skip 배열에 넣는다(예: 조성이 뚜렷하지 않은 곡이면 "6-1").
 5. ex에 정답 해설을 1~2문장씩 적는다. 키는 "4", "5-1.㉠"처럼 질문 번호와 구간.
 
