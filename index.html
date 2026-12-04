@@ -57,7 +57,7 @@ html{scroll-padding-bottom:var(--dockh,0px)}
 .opt b{color:var(--acc);margin-right:4px}.opt:active{background:var(--acc2)}
 .inrow{display:flex;gap:8px;margin-top:8px;align-items:flex-end}.inrow textarea{flex:1}.send{white-space:nowrap}
 .idrow{display:grid;grid-template-columns:1fr 1fr auto;gap:8px}
-.final{max-width:100%}.final h3{margin:.2em 0 .5em}.final p{margin:.4em 0}.final ul{margin:.2em 0 .4em;padding-left:1.2em}
+.final{max-width:100%}.final h3{margin:.2em 0 .5em}.final p{margin:.4em 0}.final ul{margin:.2em 0 .4em;padding-left:1.2em}.final .xp li{margin:.45em 0}
 .rv{border-top:1px solid var(--line);padding:10px 0}.rv .q{font-weight:600}
 ol.steps{padding-left:1.3em}ol.steps li{margin:.6em 0}
 .pulse{animation:pulse 1s ease-in-out 4}@keyframes pulse{50%{transform:scale(1.06);box-shadow:0 0 0 6px var(--acc2)}}
@@ -2482,6 +2482,12 @@ async function unpack(str){
   return JSON.parse(new TextDecoder().decode(u));
 }
 
+/* 해설 봉투: 학생 카드에 정답·해설을 넣되 링크·파일에서 바로 읽히지 않게 섞어 둔다(제출 뒤에만 연다) */
+function xorStream(u8,id){ const out=new Uint8Array(u8.length); let ks=[],i=0,b=0;
+  for(let j=0;j<u8.length;j++){ if(i>=ks.length){ const h=md5(String(id)+'|clara-x-'+(b++)); ks=h.match(/../g).map(x=>parseInt(x,16)); i=0; } out[j]=u8[j]^ks[i++]; } return out; }
+async function seal(obj,id){ const s=await pack(obj); return s[0]+b64u(xorStream(unb64u(s.slice(1)),id)); }
+async function unseal(str,id){ return unpack(str[0]+b64u(xorStream(unb64u(str.slice(1)),id))); }
+
 /* ---------- 카드 ---------- */
 function commonsUrls(name){
   name=String(name).trim().replace(/^File:/i,'').replace(/ /g,'_');
@@ -2510,6 +2516,7 @@ function studentCard(c){
   if(Array.isArray(c.relisten)&&c.relisten.length) s.relisten=c.relisten.map(r=>({m:r.m,t:+r.t||0,tip:r.tip||''}));
   if(c.info){ s.info={composer:c.info.composer,piece:c.info.piece}; ['composer_en','work_en'].forEach(k=>{ if(c.info[k]) s.info[k]=c.info[k]; }); }
   if(!c.blind) s.show=1;
+  if(c.xk) s.xk=c.xk;
   return s;
 }
 /* 새 형식(v2) 카드의 소리 질문 목록: [{k:'5-1', m:'㉠', id:'5-1.㉠'}] */
@@ -2699,6 +2706,9 @@ function renderSetup(app){
     <label class="lbl">활동 방식</label>
     <select id="mode"><option value="a">활동(연습) — 클라라가 다정하게 이끌고, 끝에 다시 들어 볼 곳을 알려 줘요</option><option value="e" ${saved.mode==='e'?'selected':''}>평가 — 담백한 말투, 기록을 남기는 평가 모드</option></select>
     <p class="hint" id="modeH"></p>
+    <label class="lbl" for="xmode">해설 보여 주기</label>
+    <select id="xmode"><option value="now">제출하면 바로 — 클라라가 학생이 쓴 내용을 정리하며 해설해 줘요</option><option value="l" ${saved.xmode==='l'?'selected':''}>선생님이 나중에 공개 — 해설 링크를 따로 나눠 줘요</option></select>
+    <p class="hint" id="xmodeH"></p>
   </section>
   <p class="center"><button class="btn big" id="make" type="button">학생 링크 만들기</button></p>
   <section class="card" id="out" hidden></section>`;
@@ -2741,16 +2751,18 @@ function renderSetup(app){
   if($('#pasteF')) $('#pasteF').onclick=pasteF;
   if($('#mkCopy')) $('#mkCopy').addEventListener('click',()=>{ renderSetup.waiting=true; });
   document.addEventListener('visibilitychange',()=>{ if(!document.hidden&&renderSetup.waiting&&$('#pasteF')&&!parseForm($('#fUrl').value)){ $('#pasteF').classList.add('pulse'); $('#pasteF').scrollIntoView({block:'center',behavior:'smooth'}); toast('새 폼 주소를 복사했다면 [복사한 주소 붙여넣기]를 누르세요.'); } });
-  const persist=()=>{ const cmEl=document.querySelector('input[name=cm]:checked'); lsSet('clara-setup',{f:$('#fUrl').value.trim(),cm:cmEl?cmEl.value:'lib',card:$('#cardIn').value,t:parseInt($('#tmin').value,10)||0,mode:$('#mode').value}); };
+  const persist=()=>{ const cmEl=document.querySelector('input[name=cm]:checked'); lsSet('clara-setup',{f:$('#fUrl').value.trim(),cm:cmEl?cmEl.value:'lib',card:$('#cardIn').value,t:parseInt($('#tmin').value,10)||0,mode:$('#mode').value,xmode:$('#xmode').value}); };
   ['fUrl','cardIn','tmin','mode'].forEach(i=>$('#'+i).addEventListener('input',persist));
-  $('#mode').addEventListener('change',persist);
+  $('#mode').addEventListener('change',persist); $('#xmode').addEventListener('change',persist);
+  const xmodeH=()=>{ $('#xmodeH').textContent=$('#xmode').value==='l'?'제출 뒤에는 학생 답과 감상만 정리해 보여 줘요. 모두 끝난 뒤 아래에 나오는 해설 링크를 주세요.':($('#mode').value==='e'?'평가에서는 먼저 낸 학생이 친구에게 답을 알려 줄 수 있어요. 한꺼번에 공개하려면 \'나중에 공개\'를 고르세요.':'제출하면 클라라가 학생의 답 옆에 정답과 풀이를 붙여 정리해 줘요.'); };
+  $('#xmode').addEventListener('change',xmodeH); $('#mode').addEventListener('change',xmodeH); xmodeH();
   const modeH=()=>{ $('#modeH').innerHTML=$('#mode').value==='e'?'평가 모드: 붙여넣기를 막고, 화면 이탈·분할·다시 시작·대량 입력·음원을 들은 시간을 기록해 제출과 함께 보내요. 보기 순서는 학생마다 달라요. 시작하면 바로 \'시작 기록\'이 제출함에 들어가서, 제출하지 않고 나간 학생도 보여요. 채점은 <b>클라라 채점실</b>에서 해요.':'활동(연습): 이탈 기록은 남기되 경고를 가볍게 하고, 붙여넣기는 막지 않아요.'; };
   $('#mode').addEventListener('change',modeH); modeH();
   document.querySelectorAll('input[name=cm]').forEach(r=>r.addEventListener('change',persist));
   $('#make').onclick=async()=>{
     const out=$('#out'); out.hidden=false;
     const fRaw=$('#fUrl').value.trim(), f=parseForm(fRaw), cm=document.querySelector('input[name=cm]:checked').value, t=Math.max(0,Math.min(120,parseInt($('#tmin').value,10)||0));
-    const mode=$('#mode').value; lsSet('clara-setup',{f:fRaw,cm,card:$('#cardIn').value,t,mode});
+    const mode=$('#mode').value, xmode=$('#xmode').value; lsSet('clara-setup',{f:fRaw,cm,card:$('#cardIn').value,t,mode,xmode});
     const p=new URLSearchParams();
     let full=null;
     const say=m=>{ out.innerHTML='<p class="hint">'+esc(m)+'</p>'; };
@@ -2768,12 +2780,15 @@ function renderSetup(app){
       /* 학생이 처음 누르자마자 재생되도록, 링크를 만들기 전에 모든 구간이 실제로 재생되는지 확인하고 안 되면 다른 녹음으로 바꾼다 */
       const chk=await ensurePlayable(full,true,say); full=chk.c;
       if(chk.bad.length){ out.innerHTML=`<p class="err">${esc(chk.bad.join('·'))} 구간에서 재생되는 녹음을 찾지 못했어요. 위 [음원 확인]에서 다른 녹음을 골라 준 뒤 다시 눌러 주세요.</p>`; audioCheck(); return; }
-      p.set('c',await pack(studentCard(full)));
+      let sc=studentCard(full);
+      if(xmode!=='l'&&checkCard(full,true).length===0) sc.xk=await seal(revealKey(full),full.id);
+      p.set('c',await pack(sc));
     }
     } finally { $('#make').disabled=false; }
     if(f){ p.set('f',f.id); const en=f.entry; if(en&&!(ENTRY_DEFAULT&&en.sid===ENTRY_DEFAULT.sid&&en.nm===ENTRY_DEFAULT.nm&&en.data===ENTRY_DEFAULT.data)) p.set('e',[en.sid,en.nm,en.data].join('.')); }
     if(t) p.set('t',t);
     if(mode==='e') p.set('m','e');
+    if(xmode==='l') p.set('h','l');
     const base=location.href.split(/[?#]/)[0];
     const link=base+'?'+p.toString();
     const ready=f&&(f.entry||ENTRY_DEFAULT);
@@ -2787,18 +2802,18 @@ function renderSetup(app){
       const fullOk=checkCard(full,true).length===0;
       if(fullOk){
         const x=base+'?x='+(await pack(revealKey(full)));
-        html+=`<h2>해설 공개 링크</h2><p class="hint">활동이 모두 끝난 뒤 학생에게 주세요. 학생이 같은 기기로 열면 자기 답과 해설을 비교해 볼 수 있어요.</p>
+        html+=`<h2>해설 공개 링크</h2><p class="hint">${xmode==='l'?'':'학생은 제출하면 바로 해설을 봐요. 이 링크는 다시 볼 때만 쓰세요. '}활동이 모두 끝난 뒤 학생에게 주세요. 학생이 같은 기기로 열면 자기 답과 해설을 비교해 볼 수 있어요.</p>
           <textarea readonly rows="2" id="xl">${esc(x)}</textarea><p><button class="btn ghost" id="cpX" type="button">해설 링크 복사</button></p>`;
       } else html+='<p class="hint">카드에 정답 번호(ans)가 없어 해설 링크는 만들지 않았어요.</p>';
-      html+=`<h2>채점</h2><p class="hint">학생 링크에는 정답이 들어가지 않아요. 채점하려면 아래 버튼으로 정답이 든 카드를 복사해 <a href="${esc(GRADER_URL)}" target="_blank" rel="noopener">클라라 채점실</a>의 [정답 카드]에 한 번 붙여 넣으세요. 제출함 응답 시트를 불러오면 바로 채점돼요.</p><p><button class="btn ghost" id="cpK" type="button">채점용 카드 복사</button></p>`;
+      html+=`<h2>채점</h2><p class="hint">${xmode==='l'?'학생 링크에는 정답이 들어가지 않아요.':'학생 링크의 정답은 제출 뒤에만 열리도록 섞어 두었어요.'} 채점하려면 아래 버튼으로 정답이 든 카드를 복사해 <a href="${esc(GRADER_URL)}" target="_blank" rel="noopener">클라라 채점실</a>의 [정답 카드]에 한 번 붙여 넣으세요. 제출함 응답 시트를 불러오면 바로 채점돼요.</p><p><button class="btn ghost" id="cpK" type="button">채점용 카드 복사</button></p>`;
     }
-    if(full&&checkCard(full,false).length===0) html+=`<p class="row"><button class="btn ghost small" id="dlC" type="button">학생용 카드 파일 받기</button></p><p class="hint">저장소를 쓸 수 있다면 이 파일을 <code>cards/</code> 폴더에 올리고 [준비된 카드]로 고르면 짧은 영구 링크가 돼요. (정답이 빠진 파일이라 공개돼도 안전해요.)</p>`;
+    if(full&&checkCard(full,false).length===0) html+=`<p class="row"><button class="btn ghost small" id="dlC" type="button">학생용 카드 파일 받기</button></p><p class="hint">저장소를 쓸 수 있다면 이 파일을 <code>cards/</code> 폴더에 올리고 [준비된 카드]로 고르면 짧은 영구 링크가 돼요. (정답이 빠진 파일이라 공개돼도 안전해요. 대신 이 방식으로는 제출 뒤 바로 해설이 나오지 않아요.)</p>`;
     out.innerHTML=html;
     if($('#cpK')) $('#cpK').onclick=()=>copyText(JSON.stringify(full),'채점용 카드를 복사했어요. 클라라 채점실의 [정답 카드]에 붙여 넣으세요.');
     let cur=link;
     $('#cpL').onclick=()=>copyText(cur,'학생 링크를 복사했어요.');
     $('#qrL').onclick=()=>openQrPopup(cur);
-    if($('#dlC')) $('#dlC').onclick=()=>{ const sc=studentCard(full); const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([JSON.stringify(sc)],{type:'application/json'})); a.download=(sc.id||'card')+'.json'; document.body.appendChild(a); a.click(); a.remove(); };
+    if($('#dlC')) $('#dlC').onclick=()=>{ const sc=studentCard(full); delete sc.xk; const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([JSON.stringify(sc)],{type:'application/json'})); a.download=(sc.id||'card')+'.json'; document.body.appendChild(a); a.click(); a.remove(); };
     if(link.length>300) shortenUrl(link).then(sh=>{
       if(sh){ cur=sh; $('#lnk').value=sh; $('#lnH').textContent='짧은 링크로 줄였어요 ('+sh.length+'자). 외부 단축 서비스를 쓰므로 오래 두고 쓸 곡은 저장소에 올려 주세요.'; }
       else $('#lnH').textContent='링크 길이 '+link.length+'자 — 줄이지 못했어요. 길어서 QR이 촘촘하니 화면을 크게 띄우거나 게시판에 올려 주세요.';
@@ -3086,12 +3101,14 @@ function openQrPopup(url){
 /* =========================================================
    학생 화면
    ========================================================= */
-let C=null, St=null, KEY='', FORM=null, LIMIT=0, BOOTED=false;
+let C=null, St=null, KEY='', FORM=null, LIMIT=0, BOOTED=false, XK=null;
 async function startStudent(app){
   document.title='음악감상멘토 클라라 — 음악 감상';
   app.innerHTML='<div class="card center"><p>카드를 불러오는 중…</p></div>';
   if(P.get('k')){ const r=await fetch('cards/'+encodeURIComponent(P.get('k'))+'.json',{cache:'no-cache'}); if(!r.ok) throw new Error('card'); C=await r.json(); }
   else C=await unpack(P.get('c'));
+  /* 해설(정답·풀이): 제출 뒤 마지막 카드에서만 쓴다. h=l이면 선생님이 나중에 공개 */
+  if(C.xk&&P.get('h')!=='l'){ try{ const k=await unseal(C.xk,C.id); XK=k&&k.key?k:null; }catch(e){} }
   const er=checkCard(C,false); if(er.length) throw new Error(er[0]);
   const fid=P.get('f');
   if(fid){
@@ -3799,15 +3816,21 @@ function showFinal(){
   const word=a.s2m?Object.keys(a.s2m).map(m=>`${m}은 '${esc(a.s2m[m])}'`).join(', '):`이 음악을 '${esc(a.s2||'…')}'`;
   const comment=`${esc(a.nm)} 학생은 ${word}(이)라는 낱말로 붙잡았어요. 다음에 다시 들을 때는 ${other} 들어 보세요. 같은 음악에서 또 다른 느낌을 발견할 수 있을 거예요.${T('',' 오늘 함께 들어 줘서 고마워요. 🎹')}`;
   const rl=EXAM?[]:relistenList();
+  /* 해설판: 제출 뒤 학생이 고른 답 옆에 정답과 풀이를 붙여 정리한다 */
+  const X=(!C.items&&XK)?explainRows(ans):null;
+  const inf=(XK&&XK.info)||{};
+  const facts=X?[['시대·장르',inf.era],['악기 편성',inf.ensemble],['조성',inf.key],['박자·빠르기',inf.meter_tempo],['형식',inf.form]].filter(x=>x[1]):[];
+  const featHtml=X?`<p><b>2. 내가 들은 소리와 해설:</b></p><ul class="xp">${X.map(r=>`<li><b>${esc(r.tag)}</b> — 내 답 '${esc(r.m||'(미응답)')}' ${r.same?'<span class="ok">✓ 곡의 특징과 같아요</span>':r.m?`→ 이 부분은 <b>'${esc(r.a)}'</b>에 가까워요`:`→ 이 부분은 <b>'${esc(r.a)}'</b>예요`}${r.ex?`<br><span class="hint">${esc(r.ex)}</span>`:''}</li>`).join('')}</ul>`
+    :`<p><b>2. 내가 고른 소리의 특징:</b></p><ul>${feats.map(f=>`<li>${esc(f[0])}: ${esc(f[1]||'(미응답)')}</li>`).join('')}</ul>`;
   const html=`<div class="final">
-    <h3>🎹 클라라의 음악 감상 카드</h3>
-    <p><b>1. 곡 정보:</b> ${info} / 작성자: ${esc(a.sid)} ${esc(a.nm)}</p>${C.about?`<p class="hint">${esc(C.about)}</p>`:''}
-    <p><b>2. 내가 고른 소리의 특징:</b></p><ul>${feats.map(f=>`<li>${esc(f[0])}: ${esc(f[1]||'(미응답)')}</li>`).join('')}</ul>
+    <h3>🎹 클라라의 음악 감상 ${X?'정리와 해설':'카드'}</h3>
+    <p><b>1. 곡 정보:</b> ${info} / 작성자: ${esc(a.sid)} ${esc(a.nm)}</p>${facts.length?`<ul>${facts.map(x=>`<li>${x[0]}: ${esc(x[1])}</li>`).join('')}</ul>`:''}${C.about?`<p class="hint">${esc(C.about)}</p>`:''}
+    ${featHtml}
     <p><b>3. 내가 선택한 감각과 순간:</b> ${sense||'(미응답)'}</p>
     <p><b>4. 내가 직접 작성한 감상평:</b> ${a.s9x?'(작성하지 않음)':esc(a.s9||'(미응답)')}</p>
-    <p><b>5. Clara's Comment:</b> ${comment}</p>${rl.length?`
+    <p><b>5. Clara's Comment:</b> ${X?explainComment(X,word,other):comment}</p>${rl.length?`
     <p><b>6. 다시 들어 볼 곳:</b></p><ul class="rl">${rl.map((r,i)=>`<li><button class="link rlb" type="button" data-i="${i}">▶ ${esc((C.sections.length>1?r.m+' ':'')+fmt(r.t))}</button> ${esc(r.tip)}</li>`).join('')}</ul>`:''}
-    <p class="hint">해설은 활동이 모두 끝난 뒤 선생님이 공개하면 볼 수 있어요.</p>
+    ${X||!C.xk&&!P.get('c')?'':'<p class="hint">해설은 활동이 모두 끝난 뒤 선생님이 공개하면 볼 수 있어요.</p>'}
   </div>`;
   if(!document.querySelector('.final')){ addMsg('clara',html); setFace('smile'); }
   if(!showFinal.bound){ showFinal.bound=1; document.addEventListener('click',e=>{ const b=e.target.closest&&e.target.closest('.rlb'); if(!b) return; const r=relistenList()[+b.dataset.i]; if(r) seekTo(r.m,Math.max(0,r.t-1)); }); }
@@ -3816,6 +3839,25 @@ function showFinal(){
   const r=$('#resend'); if(r) r.onclick=async()=>{ r.disabled=true; St.sent=await sendForm(); save(); showFinal(); };
 }
 
+/* 해설 행: 정답이 있는 소리 질문마다 내 답·정답·풀이 */
+function explainRows(ans){
+  return QL.filter(x=>QS[x.k].graded).map(x=>{ const ai=keyOf(XK,x), a=ai?QS[x.k].opts[ai-1]:''; if(!a) return null;
+    const m=ans[x.id]||'', ex=(XK.ex||{})[x.id]||(XK.ex||{})[x.k]||'';
+    return {t:QS[x.k].t+(C.sections.length>1&&QS[x.k].per?' '+x.m:''),tag:QS[x.k].t+(C.sections.length>1&&QS[x.k].per?' · '+x.m:''),m,a,ex,same:!!m&&m===a}; }).filter(Boolean);
+}
+/* 해설판 코멘트: 학생이 쓴 낱말·이유와 맞게 들은 것, 다시 들을 것 하나를 엮는다 */
+function explainComment(X,word,other){
+  const a=St.a, hit=X.filter(r=>r.same), miss=X.filter(r=>!r.same);
+  const cut=t=>{ t=String(t||'').trim(); return t.length>40?t.slice(0,40)+'…':t; };
+  let c=`${esc(a.nm)} 학생은 ${word}(이)라는 낱말로 붙잡았어요. `;
+  if(a.s3w) c+=`가장 강한 순간에 대해서는 "${esc(cut(a.s3w))}"라고 썼지요. `;
+  if(hit.length) c+=`소리 질문 ${X.length}개 가운데 ${hit.length}개(${esc(hit.slice(0,3).map(r=>r.t).join(', '))}${hit.length>3?' 등':''})는 곡의 특징을 그대로 들었어요. `;
+  const eun=w=>{ const ch=String(w).slice(-1).charCodeAt(0); return ch>=0xAC00&&ch<=0xD7A3?((ch-0xAC00)%28?'은':'는'):'은(는)'; };
+  if(miss.length) c+=`${esc(miss[0].t)}${eun(miss[0].t)} 다시 들어 보면 '${esc(miss[0].a)}' 쪽이 들릴 거예요. `;
+  else if(X.length) c+='모든 소리 질문을 곡의 특징대로 들었어요. ';
+  c+=`다음에는 ${other} 들어 보세요.${T('',' 오늘 함께 들어 줘서 고마워요. 🎹')}`;
+  return c;
+}
 /* 다시 들어 볼 곳: 내가 고른 가장 강한 순간 + 카드에 적힌 곳(정답을 밝히지 않는 들을 거리) */
 function relistenList(){
   const out=[], has=m=>C.sections.some(s=>s.m===m), a=St.a;
