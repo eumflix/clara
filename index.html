@@ -2417,6 +2417,7 @@ const APP='clara-3';
 /* 템플릿 폼이 만들어지면 채운다 (사본도 같은 번호인지 확인 후) */
 const ENTRY_DEFAULT={sid:'1298231496',nm:'1692907029',data:'1596375746'}; /* 템플릿 폼 칸 번호 (사본도 같음, 12/4 확인) */
 const TEMPLATE_COPY_URL='https://docs.google.com/forms/d/1gqouFm4Ty9XlrE9JuxnHkUu5q1oQJK4cc6nAG0ZdPfU/copy'; /* 원본 클라라 제출 폼 */
+const GRADER_URL='https://claude.ai/artifact/NGaV5WhnciJWU1RzzQzBpY'; /* 클라라 채점실 아티팩트 */
 const CARD_MAKER_URL='https://claude.ai/artifact/NicB7NobLTHmyekv1kVJDQ'; /* 클라라 카드 만들기 아티팩트 */
 const LIBRARY=[{k:'moonlight',name:'예시: 베토벤 〈월광〉 소나타 ㉠1악장·㉡3악장 처음 부분'}];
 
@@ -2695,8 +2696,9 @@ function renderSetup(app){
     <h2>3. 활동 설정</h2>
     <label class="lbl">제한 시간 (분, 0이면 제한 없음)</label>
     <input id="tmin" type="number" min="0" max="120" value="${saved.t!=null?saved.t:25}">
-    <label class="lbl">클라라 말투</label>
-    <select id="mode"><option value="a">활동판 — 다정하게 이끌어 주는 말투</option><option value="e" ${saved.mode==='e'?'selected':''}>평가판 — 담백하고 간결한 말투</option></select>
+    <label class="lbl">활동 방식</label>
+    <select id="mode"><option value="a">활동(연습) — 클라라가 다정하게 이끌고, 끝에 다시 들어 볼 곳을 알려 줘요</option><option value="e" ${saved.mode==='e'?'selected':''}>평가 — 담백한 말투, 기록을 남기는 평가 모드</option></select>
+    <p class="hint" id="modeH"></p>
   </section>
   <p class="center"><button class="btn big" id="make" type="button">학생 링크 만들기</button></p>
   <section class="card" id="out" hidden></section>`;
@@ -2720,7 +2722,7 @@ function renderSetup(app){
   let makerWin=null, lastClip='';
   const cardFromText=async t=>{ t=(t||'').trim(); const m=t.match(/#card=([A-Za-z0-9_-]+)/); if(m) return unpack(m[1]);
     const j=JSON.parse(t.replace(/^[^{]*/,'').replace(/[^}]*$/,'')); if(!j||!Array.isArray(j.sections)) throw 0; return j; };
-  const tryClip=async quiet=>{ try{ const t=await navigator.clipboard.readText(); if(quiet&&t===lastClip) return; const c=await cardFromText(t); lastClip=t; renderSetup.cardWaiting=false; $('#pasteC')&&$('#pasteC').classList.remove('pulse'); receiveCard(c); try{ makerWin&&makerWin.close(); }catch(e){} }
+  const tryClip=async quiet=>{ try{ const t=await navigator.clipboard.readText(); if(quiet&&t===lastClip) return; const c=await cardFromText(t); lastClip=t; renderSetup.cardWaiting=false; $('#pasteC')&&$('#pasteC').classList.remove('pulse'); receiveCard(c); try{ makerWin&&makerWin.close(); }catch(e){} setTimeout(()=>toast('카드를 받았어요. 휴대폰에서는 카드 만들기 탭이 저절로 닫히지 않으니 탭 목록에서 닫아 주세요.'),2500); }
     catch(e){ if(!quiet){ if(e&&e.name==='NotAllowedError'){ $('#cardIn').closest('details').open=true; $('#cardIn').focus(); toast('아래 칸을 누르고 붙여넣기 해 주세요.'); } else toast('복사한 내용이 카드가 아니에요. 카드 만들기 화면에서 [카드 보내고 클라라로 돌아가기]를 눌러 주세요.'); } } };
   if($('#pasteC')) $('#pasteC').onclick=()=>tryClip(false);
   if($('#mkOpen')) $('#mkOpen').onclick=e=>{ renderSetup.cardWaiting=true; document.querySelector('input[name=cm][value=paste]').checked=true; persist();
@@ -2742,6 +2744,8 @@ function renderSetup(app){
   const persist=()=>{ const cmEl=document.querySelector('input[name=cm]:checked'); lsSet('clara-setup',{f:$('#fUrl').value.trim(),cm:cmEl?cmEl.value:'lib',card:$('#cardIn').value,t:parseInt($('#tmin').value,10)||0,mode:$('#mode').value}); };
   ['fUrl','cardIn','tmin','mode'].forEach(i=>$('#'+i).addEventListener('input',persist));
   $('#mode').addEventListener('change',persist);
+  const modeH=()=>{ $('#modeH').innerHTML=$('#mode').value==='e'?'평가 모드: 붙여넣기를 막고, 화면 이탈·분할·다시 시작·대량 입력·음원을 들은 시간을 기록해 제출과 함께 보내요. 보기 순서는 학생마다 달라요. 시작하면 바로 \'시작 기록\'이 제출함에 들어가서, 제출하지 않고 나간 학생도 보여요. 채점은 <b>클라라 채점실</b>에서 해요.':'활동(연습): 이탈 기록은 남기되 경고를 가볍게 하고, 붙여넣기는 막지 않아요.'; };
+  $('#mode').addEventListener('change',modeH); modeH();
   document.querySelectorAll('input[name=cm]').forEach(r=>r.addEventListener('change',persist));
   $('#make').onclick=async()=>{
     const out=$('#out'); out.hidden=false;
@@ -2786,10 +2790,11 @@ function renderSetup(app){
         html+=`<h2>해설 공개 링크</h2><p class="hint">활동이 모두 끝난 뒤 학생에게 주세요. 학생이 같은 기기로 열면 자기 답과 해설을 비교해 볼 수 있어요.</p>
           <textarea readonly rows="2" id="xl">${esc(x)}</textarea><p><button class="btn ghost" id="cpX" type="button">해설 링크 복사</button></p>`;
       } else html+='<p class="hint">카드에 정답 번호(ans)가 없어 해설 링크는 만들지 않았어요.</p>';
-      html+='<p class="hint">붙여넣은 카드(정답 포함)는 채점용으로 따로 보관해 주세요. 학생 링크에는 정답이 들어가지 않습니다.</p>';
+      html+=`<h2>채점</h2><p class="hint">학생 링크에는 정답이 들어가지 않아요. 채점하려면 아래 버튼으로 정답이 든 카드를 복사해 <a href="${esc(GRADER_URL)}" target="_blank" rel="noopener">클라라 채점실</a>의 [정답 카드]에 한 번 붙여 넣으세요. 제출함 응답 시트를 불러오면 바로 채점돼요.</p><p><button class="btn ghost" id="cpK" type="button">채점용 카드 복사</button></p>`;
     }
     if(full&&checkCard(full,false).length===0) html+=`<p class="row"><button class="btn ghost small" id="dlC" type="button">학생용 카드 파일 받기</button></p><p class="hint">저장소를 쓸 수 있다면 이 파일을 <code>cards/</code> 폴더에 올리고 [준비된 카드]로 고르면 짧은 영구 링크가 돼요. (정답이 빠진 파일이라 공개돼도 안전해요.)</p>`;
     out.innerHTML=html;
+    if($('#cpK')) $('#cpK').onclick=()=>copyText(JSON.stringify(full),'채점용 카드를 복사했어요. 클라라 채점실의 [정답 카드]에 붙여 넣으세요.');
     let cur=link;
     $('#cpL').onclick=()=>copyText(cur,'학생 링크를 복사했어요.');
     $('#qrL').onclick=()=>openQrPopup(cur);
@@ -3104,7 +3109,21 @@ async function startStudent(app){
   if(St.si>0){ replayLog(); guardStart(); timerStart(); }
   runStep();
 }
-function save(){ if(save.off) return; lsSet(KEY,St); }
+function save(){ if(save.off) return; lsSet(KEY,St); if(St.a&&St.a.sid) lsSet(HK(St.a.sid),{g:St.g,n:St.hn||1,tf:St.tf||St.t0,sent:!!St.sent}); }
+/* 학번별 기록(같은 기기): 새로 시작해도 이탈·분할 횟수가 이어지고, 다시 시작한 횟수(rs)와 다른 학번으로 먼저 본 흔적(pk)을 남긴다 */
+const HK=sid=>'clara-h-'+C.id+'-'+sid;
+function histJoin(sid){
+  const h=lsGet(HK(sid));
+  if(h&&h.g) ['lv','lf','sp','ps','ab'].forEach(k=>{ St.g[k]=Math.max(St.g[k]||0,h.g[k]||0); });
+  St.hn=(h&&h.n||0)+1; St.g.rs=St.hn-1; St.tf=(h&&h.tf)||St.t0;
+  try{ for(let i=0;i<localStorage.length;i++){ const k=localStorage.key(i); if(k&&k.startsWith('clara-h-'+C.id+'-')&&k!==HK(sid)){ const o=lsGet(k); if(o&&!o.sent) St.g.pk=1; } } }catch(e){}
+}
+/* 글 칸: 평가판은 붙여넣기를 막고, 활동판은 횟수만 센다. 한 번에 긴 글이 들어오면(자동 완성·AI 키보드) 대량 입력으로 센다 */
+function wireTa(ta){
+  ta.addEventListener('paste',e=>{ St.g.ps++; save(); if(EXAM){ e.preventDefault(); toast('평가 중에는 붙여넣기를 할 수 없어요. 직접 써 주세요.'); } });
+  let prev=ta.value.length;
+  ta.addEventListener('input',e=>{ const n=ta.value.length; if(e.inputType!=='insertFromPaste'&&n-prev>=40){ St.g.ab=(St.g.ab||0)+1; save(); } prev=n; });
+}
 function rng(seed){ let s=seed>>>0; return ()=>{ s=(s+0x6D2B79F5)>>>0; let t=s; t=Math.imul(t^(t>>>15),t|1); t^=t+Math.imul(t^(t>>>7),t|61); return ((t^(t>>>14))>>>0)/4294967296; }; }
 function shuffled(arr,seedAdd){ const r=rng(St.seed+seedAdd), a=arr.slice(); for(let i=a.length-1;i>0;i--){ const j=Math.floor(r()*(i+1)); [a[i],a[j]]=[a[j],a[i]]; } return a; }
 
@@ -3337,7 +3356,7 @@ const FACE={id:'smile',listen:'point',s1:'normal',s2:'smile',s3pick:'point',s3wh
 function say(html,label,keep){ addMsg('clara',html,{label}); if(keep!==false){ St.log.push({w:'c',h:html,l:label||''}); save(); } }
 function me(text){ addMsg('me',esc(text)); St.log.push({w:'m',h:esc(text)}); save(); }
 function replayLog(){ VN.instant=true; St.log.forEach(m=>addMsg(m.w==='c'?'clara':'me',m.h,{label:m.l})); VN.instant=false; renderPlayer(); }
-function next(){ St.si++; save(); runStep(); }
+function next(){ const id=STEPS[St.si]; if(id&&St.qs){ St.qt=St.qt||{}; St.qt[id]=Math.round((St.qt[id]||0)+(Date.now()-St.qs)/1000); } St.qs=Date.now(); St.si++; save(); runStep(); }
 function ack(q){ const L=EXAM?ACK:(q?ACK_Q:ACK_A); return L[(St.si+St.seed)%L.length]; }
 /* 활동판 맞장구: 학생이 고른 말을 받아서 단계마다 다르게 반응한다. 문제 단계는 어떤 답이든 같은 결의 말. */
 const ACK_H={
@@ -3369,7 +3388,7 @@ function askText(opts){
   const d=dock(`${opts.help?`<div class="helpw">${opts.help.map((w,i)=>`<button type="button" data-h="${i}">${esc(w)}</button>`).join('')}</div>`:''}<div class="inrow"><textarea id="ta" rows="${opts.rows||2}" placeholder="${esc(opts.ph||T('여기에 써 주세요','여기에 써 주세요'))}"></textarea><button class="btn send" id="sendT" type="button">보내기</button></div>
     <div class="row sm">${opts.easy?'<button class="link" id="easyB" type="button">잘 모르겠어요</button>':''}${opts.extra||''}</div>`);
   const ta=$('#ta',d);
-  ta.addEventListener('paste',()=>{ St.g.ps++; save(); });
+  wireTa(ta);
   const send=()=>{
     const v=ta.value.trim();
     if(!v||!meaningful(v)){ say(T('답이 비어 있어요. 떠오르는 대로 직접 적어 주세요.','답이 비어 있어요. 떠오르는 대로 편하게 적어 주세요.')); ta.focus(); return; }
@@ -3398,7 +3417,7 @@ function askChoice(o){
       <div class="row sm">${o.easy?'<button class="link" id="easyB" type="button">잘 모르겠어요</button>':''}${o.more&&o.more.length&&shown.length<o.opts.length+o.more.length?'<button class="link" id="moreB" type="button">더보기</button>':''}</div>`);
     d.querySelectorAll('.opt').forEach(b=>b.onclick=()=>choose(shown[+b.dataset.i],{picked:true}));
     d.querySelectorAll('.segt').forEach(b=>b.onclick=()=>{ cur=b.dataset.m; draw(); });
-    if(o.free){ const ta=$('#ta',d); ta.addEventListener('paste',()=>{St.g.ps++;save();});
+    if(o.free){ const ta=$('#ta',d); wireTa(ta);
       const send=()=>{ const v=ta.value.trim(); if(!v||!meaningful(v)){ say(T('답이 비어 있어요. 보기에서 고르거나 직접 적어 주세요.','답이 비어 있어요. 보기에서 고르거나 직접 적어 주세요.')); return; } choose(v,{picked:false}); };
       $('#sendT',d).onclick=send; ta.addEventListener('keydown',e=>{ if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();send();} }); }
     if(o.easy) $('#easyB',d).onclick=()=>{ me('잘 모르겠어요'); say(o.easy); };
@@ -3434,8 +3453,8 @@ function runStep(){
       const sid=$('#sid').value.trim(), snm=$('#snm').value.trim();
       if(!/^\d{3,10}$/.test(sid)){ toast('학번을 숫자로 입력해 주세요.'); return; }
       if(!snm||!meaningful(snm)){ toast('이름을 입력해 주세요.'); return; }
-      St.a.sid=sid; St.a.nm=snm; St.t0=Date.now(); me(`${sid} ${snm}`);
-      guardStart(); timerStart(); next();
+      St.a.sid=sid; St.a.nm=snm; St.t0=Date.now(); histJoin(sid); me(`${sid} ${snm}`);
+      guardStart(); timerStart(); next(); sendForm(true); /* 시작 기록: 제출하지 않고 나가도 '시작했으나 미제출'이 남는다 */
     };
     return;
   }
@@ -3662,6 +3681,7 @@ function tick(){
   const m=Player.cur; if(!m) return;
   const s=secOf(m), a=Player.el[m], {st,en}=segOf(s,a);
   const rel=Math.max(0,a.currentTime-st); Player.pos[m]=rel; showPos(m,rel);
+  const nowT=performance.now(); if(Player.lt&&!a.paused&&nowT-Player.lt<1000){ St.au=St.au||{}; St.au[m]=(St.au[m]||0)+(nowT-Player.lt)/1000; } Player.lt=nowT;
   fadeVol(a,en);
   if((en&&a.currentTime>=en-0.05)||a.ended){
     const pl=St.plays[m]=St.plays[m]||{n:0}, first=!pl.done; pl.done=true; save(); updBtn(m);
@@ -3677,7 +3697,7 @@ function fadeVol(a,en){
   try{ a.volume=Math.max(0,Math.min(fi,fo)); }catch(e){}
 }
 function stopAll(){
-  cancelAnimationFrame(Player.raf);
+  cancelAnimationFrame(Player.raf); Player.lt=0;
   const was=Player.cur; Player.cur=null;
   Object.entries(Player.el).forEach(([m,a])=>{ if(a.paused) return; const v0=a.volume, t0=performance.now();
     const f=()=>{ if(Player.cur===m) return; const k=(performance.now()-t0)/250; if(k>=1){ try{ a.pause(); }catch(e){} return; } try{ a.volume=v0*(1-k); }catch(e){} requestAnimationFrame(f); }; f(); });
@@ -3757,11 +3777,15 @@ function payload(){
   const a=St.a;
   return {app:APP,card:C.id,sid:a.sid,nm:a.nm,mode:EXAM?'e':'a',t0:St.t0,t1:a.t1,auto:St.auto?1:0,
     s1:a.s1||'',s2:a.s2||'',s3p:a.s3p||'',s3w:a.s3w||'',it:a.it||{},s8s:a.s8s||'',s8:a.s8||'',s9:a.s9||'',s9x:a.s9x?1:0,
-    g:St.g,plays:Object.fromEntries(Object.entries(St.plays).map(([k,v])=>[k,v.n||0]))};
+    g:St.g,plays:Object.fromEntries(Object.entries(St.plays).map(([k,v])=>[k,v.n||0])),
+    au:Object.fromEntries(Object.entries(St.au||{}).map(([k,v])=>[k,Math.round(v)])),qt:St.qt||{},tf:St.tf||St.t0,sd:St.seed};
 }
-async function sendForm(){
+/* 서명: 제출 기록을 손으로 고쳤는지 교사 화면에서 확인한다(완전한 보안은 아니고 흔적 확인용) */
+function signed(p){ const s=JSON.stringify(p); return Object.assign({},p,{sig:md5(s+'|clara-sig-1').slice(0,12)}); }
+async function sendForm(start){
   if(!FORM) return false;
-  const p=payload(), body=new URLSearchParams();
+  const p0=payload(); if(start){ p0.st=1; p0.t1=0; }
+  const p=signed(p0), body=new URLSearchParams();
   body.set('entry.'+FORM.entry.sid,p.sid); body.set('entry.'+FORM.entry.nm,p.nm); body.set('entry.'+FORM.entry.data,JSON.stringify(p));
   try{ await fetch(FORM.url,{method:'POST',mode:'no-cors',body,credentials:'omit',keepalive:true}); return true; }catch(e){ return false; }
 }
