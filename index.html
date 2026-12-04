@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="referrer" content="no-referrer">
-<title>클라라 — 음악 감상 대화</title>
+<title>음악감상멘토 클라라</title>
 <style>
 :root{--bg:#f6f3ee;--card:#fff;--ink:#2b2622;--mute:#7a7068;--line:#e6dfd6;--acc:#5b4bb7;--acc2:#ece8fb;--me:#5b4bb7;--ok:#2e7d4f;--warn:#b5562a}
 *{box-sizing:border-box}
@@ -20,6 +20,7 @@ h2{font-size:1.1rem;margin:.2em 0 .6em}
 .radio{display:block;margin:.6em 0 .3em;font-weight:600}
 input,select,textarea{width:100%;font:inherit;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:#fff;color:var(--ink)}
 textarea{resize:vertical}
+input[type=radio],input[type=checkbox]{width:auto;padding:0;margin:0 6px 0 0;vertical-align:middle}
 .btn{display:inline-block;border:0;border-radius:10px;background:var(--acc);color:#fff;font:inherit;font-weight:600;padding:10px 16px;cursor:pointer;text-decoration:none}
 .btn.ghost{background:var(--acc2);color:var(--acc)}.btn.small{padding:6px 12px;font-size:.9rem}.btn.big{padding:14px 28px;font-size:1.1rem}
 .btn:disabled{opacity:.4;cursor:default}
@@ -51,6 +52,11 @@ textarea{resize:vertical}
 .idrow{display:grid;grid-template-columns:1fr 1fr auto;gap:8px}
 .final{max-width:100%}.final h3{margin:.2em 0 .5em}.final p{margin:.4em 0}.final ul{margin:.2em 0 .4em;padding-left:1.2em}
 .rv{border-top:1px solid var(--line);padding:10px 0}.rv .q{font-weight:600}
+ol.steps{padding-left:1.3em}ol.steps li{margin:.6em 0}
+.pulse{animation:pulse 1s ease-in-out 4}@keyframes pulse{50%{transform:scale(1.06);box-shadow:0 0 0 6px var(--acc2)}}
+.arow{border-top:1px solid var(--line);padding:8px 0}.arow input.sec-n{width:5.5em;display:inline-block;padding:6px}
+.cand{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:6px 0;font-size:.9rem}
+summary{cursor:pointer;margin:.6em 0}
 #toast{position:fixed;left:50%;top:14px;transform:translate(-50%,-80px);background:#2b2622;color:#fff;padding:8px 16px;border-radius:20px;z-index:20;transition:transform .25s;font-size:.92rem;max-width:90vw;text-align:center}
 #toast.on{transform:translate(-50%,0)}
 #qrfull{position:fixed;inset:0;z-index:30;background:rgba(255,255,255,.98);display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:20px}
@@ -2303,8 +2309,9 @@ var qrcode = function() {
    ========================================================= */
 const APP='clara-1';
 /* 템플릿 폼이 만들어지면 채운다 (사본도 같은 번호인지 확인 후) */
-const ENTRY_DEFAULT=null;            /* 예: {sid:'1234',nm:'5678',data:'9012'} */
-const TEMPLATE_COPY_URL='';          /* 예: https://docs.google.com/forms/d/<원본ID>/copy */
+const ENTRY_DEFAULT={sid:'1298231496',nm:'1692907029',data:'1596375746'}; /* 템플릿 폼 칸 번호 (사본도 같음, 12/4 확인) */
+const TEMPLATE_COPY_URL='https://docs.google.com/forms/d/1gqouFm4Ty9XlrE9JuxnHkUu5q1oQJK4cc6nAG0ZdPfU/copy'; /* 원본 클라라 제출 폼 */
+const CARD_MAKER_URL='https://claude.ai/artifact/NicB7NobLTHmyekv1kVJDQ'; /* 클라라 카드 만들기 아티팩트 */
 const LIBRARY=[{k:'moonlight',name:'예시: 베토벤 〈월광〉 소나타 ㉠1악장·㉡3악장 처음 부분'}];
 const STEP_OPT_COUNT={4:6,5:6,6:6,7:4};
 
@@ -2455,15 +2462,17 @@ document.addEventListener('DOMContentLoaded',async()=>{
    교사 설정 화면
    ========================================================= */
 function renderSetup(app){
-  document.title='클라라 — 선생님 설정';
+  document.title='음악감상멘토 클라라 — 선생님 설정';
   const saved=lsGet('clara-setup')||{};
   app.innerHTML=`
-  <header class="top"><h1>🎹 클라라 <small>음악 감상 대화</small></h1><p>선생님이 링크를 만들면, 학생은 로그인 없이 그 링크로 들어와 클라라와 대화하며 감상하고 제출합니다.</p></header>
+  <header class="top"><h1>🎹 음악감상멘토 클라라 <small>음악의 느낌을 천천히 함께 따라가봐요.</small></h1><p>선생님이 링크를 만들면, 학생은 로그인 없이 그 링크로 들어와 클라라와 대화하며 감상하고 제출합니다.</p></header>
   <section class="card">
     <h2>1. 제출함 연결 (구글폼)</h2>
     <p class="hint">처음 한 번만 하면 됩니다.</p>
-    ${TEMPLATE_COPY_URL?`<p><a class="btn" href="${esc(TEMPLATE_COPY_URL)}" target="_blank" rel="noopener">① 내 제출함 만들기 (구글폼 사본 만들기)</a></p><p class="hint">열린 화면에서 [사본 만들기]를 누른 뒤, 새로 생긴 폼의 주소창 주소를 복사하세요.</p>`:`<p class="hint">원본 폼 준비 중입니다. 지금은 제출함 폼의 '미리 채워진 링크'를 붙여넣어 주세요.</p>`}
-    <label class="lbl">② 내 폼 주소 붙여넣기</label>
+    ${TEMPLATE_COPY_URL?`<ol class="steps"><li><a class="btn" id="mkCopy" href="${esc(TEMPLATE_COPY_URL)}" target="_blank" rel="noopener">내 제출함 만들기</a><br><span class="hint">새 탭에서 [사본 만들기]를 누르세요.</span></li>
+      <li>새 폼이 열리면 <b>주소창의 주소를 복사</b>하고 이 탭으로 돌아오세요.<br><span class="hint">주소창 클릭 → Ctrl+C (휴대폰은 공유 → 링크 복사)</span></li>
+      <li><button class="btn" id="pasteF" type="button">복사한 주소 붙여넣기</button></li></ol>`:`<p class="hint">제출함 폼 주소를 붙여넣어 주세요. 직접 만든 폼이면 '미리 채워진 링크'를 붙여넣어 주세요.</p><p><button class="btn ghost small" id="pasteF" type="button">복사한 주소 붙여넣기</button></p>`}
+    <label class="lbl">내 폼 주소</label>
     <input id="fUrl" type="url" placeholder="https://docs.google.com/forms/d/..." value="${esc(saved.f||'')}">
     <p id="fMsg" class="hint"></p>
   </section>
@@ -2471,10 +2480,12 @@ function renderSetup(app){
     <h2>2. 감상곡 카드</h2>
     <label class="radio"><input type="radio" name="cm" value="lib" ${saved.cm!=='paste'?'checked':''}> 준비된 카드에서 고르기</label>
     <select id="lib">${LIBRARY.map(l=>`<option value="${l.k}">${esc(l.name)}</option>`).join('')}</select>
-    <label class="radio"><input type="radio" name="cm" value="paste" ${saved.cm==='paste'?'checked':''}> Claude가 만든 카드 붙여넣기</label>
+    <label class="radio"><input type="radio" name="cm" value="paste" ${saved.cm==='paste'?'checked':''}> 새 곡 카드 생성</label>
+    ${CARD_MAKER_URL?`<p><a class="btn" href="${esc(CARD_MAKER_URL)}" target="_blank" rel="noopener">곡명 입력하기 (클로드 로그인 필수)</a></p><p class="hint">Claude에 로그인된 상태에서 열려요. 카드가 만들어지면 [클라라에서 링크 만들기]를 누르면 이 화면으로 돌아와요.</p>`:''}
+    <details${CARD_MAKER_URL?'':' open'}><summary class="hint">카드를 직접 붙여넣기</summary>
     <textarea id="cardIn" rows="5" placeholder='{"v":1,"id":"...", ...}'>${esc(saved.card||'')}</textarea>
-    <p><button class="btn ghost small" id="cpPrompt" type="button">카드 만들기 요청문 복사 (Claude에게 붙여넣기)</button></p>
-    <p id="cMsg" class="hint"></p>
+    <p><button class="btn ghost small" id="cpPrompt" type="button">카드 만들기 요청문 복사 (아무 AI에게 붙여넣기)</button> <button class="btn ghost small" id="chkA" type="button">음원 확인</button></p></details>
+    <p id="cMsg" class="hint"></p><div id="audioChk"></div>
   </section>
   <section class="card">
     <h2>3. 활동 설정</h2>
@@ -2486,6 +2497,16 @@ function renderSetup(app){
   $('#cpPrompt').onclick=()=>copyText(CARD_PROMPT,'요청문을 복사했어요. Claude에게 붙여넣고 곡명을 적어 보내세요.');
   $('#fUrl').oninput=()=>{ const f=parseForm($('#fUrl').value); $('#fMsg').textContent=!$('#fUrl').value.trim()?'':!f?'폼 주소를 알아볼 수 없어요.':(f.entry||ENTRY_DEFAULT)?'연결할 수 있는 주소예요.':'이 주소만으로는 칸 번호를 알 수 없어요. 미리 채워진 링크를 붙여넣어 주세요.'; };
   $('#fUrl').oninput();
+  $('#chkA').onclick=()=>audioCheck();
+  const hm=location.hash.match(/^#card=([A-Za-z0-9_-]+)/);
+  if(hm){ unpack(hm[1]).then(c=>{ $('#cardIn').value=JSON.stringify(c,null,1); document.querySelector('input[name=cm][value=paste]').checked=true; $('#cardIn').closest('details').open=true; history.replaceState(null,'',location.pathname+location.search); toast('Claude가 만든 카드를 받았어요. 음원을 확인할게요.'); audioCheck(); $('#cMsg').scrollIntoView({block:'center'}); }).catch(()=>toast('카드를 읽지 못했어요.')); }
+  const pasteF=async()=>{
+    try{ const t=(await navigator.clipboard.readText()).trim(); if(!t||!parseForm(t)){ toast('복사한 내용이 폼 주소가 아니에요. 새 폼의 주소창 주소를 복사해 주세요.'); return; } $('#fUrl').value=t; $('#fUrl').oninput(); toast('폼 주소를 넣었어요.'); }
+    catch(e){ $('#fUrl').focus(); toast('아래 칸을 누르고 붙여넣기(Ctrl+V) 해 주세요.'); }
+  };
+  if($('#pasteF')) $('#pasteF').onclick=pasteF;
+  if($('#mkCopy')) $('#mkCopy').addEventListener('click',()=>{ renderSetup.waiting=true; });
+  document.addEventListener('visibilitychange',()=>{ if(!document.hidden&&renderSetup.waiting&&$('#pasteF')&&!parseForm($('#fUrl').value)){ $('#pasteF').classList.add('pulse'); $('#pasteF').scrollIntoView({block:'center',behavior:'smooth'}); toast('새 폼 주소를 복사했다면 [복사한 주소 붙여넣기]를 누르세요.'); } });
   $('#make').onclick=async()=>{
     const out=$('#out'); out.hidden=false;
     const fRaw=$('#fUrl').value.trim(), f=parseForm(fRaw), cm=document.querySelector('input[name=cm]:checked').value, t=Math.max(0,Math.min(120,parseInt($('#tmin').value,10)||0));
@@ -2504,7 +2525,8 @@ function renderSetup(app){
     const base=location.href.split(/[?#]/)[0];
     const link=base+'?'+p.toString();
     const ready=f&&(f.entry||ENTRY_DEFAULT);
-    let html=`<h2>학생 링크</h2>
+    let html=(full&&audioCheck.missing)?'<p class="warn">음원을 찾지 못한 구간이 있어요. 위 [다른 녹음 찾기]로 바꾼 뒤 다시 만들어 주세요.</p>':'';
+    html+=`<h2>학생 링크</h2>
       ${ready?'':'<p class="warn">제출함이 연결되지 않아 <b>미리보기용</b> 링크입니다. 학생 답이 제출되지 않아요.</p>'}
       <textarea readonly rows="3" id="lnk">${esc(link)}</textarea>
       <p class="row"><button class="btn" id="cpL" type="button">링크 복사</button><button class="btn" id="qrL" type="button">QR 코드</button><a class="btn ghost" href="${esc(link)}" target="_blank" rel="noopener">직접 열어 보기</a></p>
@@ -2524,6 +2546,65 @@ function renderSetup(app){
     if($('#cpX')) $('#cpX').onclick=()=>copyText($('#xl').value,'해설 링크를 복사했어요.');
     out.scrollIntoView({behavior:'smooth'});
   };
+}
+/* ---------- 음원 확인 (위키미디어 커먼즈 API, 키 불필요) ---------- */
+const COMMONS_API='https://commons.wikimedia.org/w/api.php';
+async function commonsInfo(titles){
+  const q=new URLSearchParams({action:'query',format:'json',origin:'*',prop:'imageinfo',iiprop:'url|mime|extmetadata',iiextmetadatafilter:'LicenseShortName|Artist',titles:titles.map(t=>'File:'+String(t).replace(/^File:/i,'')).join('|')});
+  const r=await fetch(COMMONS_API+'?'+q); const j=await r.json();
+  return Object.values((j.query||{}).pages||{});
+}
+async function commonsSearch(text){
+  const q=new URLSearchParams({action:'query',format:'json',origin:'*',generator:'search',gsrnamespace:'6',gsrlimit:'12',gsrsearch:text+' filetype:audio',prop:'imageinfo',iiprop:'url|mime|extmetadata',iiextmetadatafilter:'LicenseShortName|Artist'});
+  const r=await fetch(COMMONS_API+'?'+q); const j=await r.json();
+  return Object.values((j.query||{}).pages||{}).filter(p=>p.imageinfo&&/^(audio|application\/ogg|video)/.test(p.imageinfo[0].mime||''));
+}
+function plainMeta(p,k){ const v=(((p.imageinfo||[])[0]||{}).extmetadata||{})[k]; return v?String(v.value).replace(/<[^>]*>/g,'').trim():''; }
+function readCardBox(){ try{ return JSON.parse($('#cardIn').value.replace(/^[^{]*/,'').replace(/[^}]*$/,'')); }catch(e){ return null; } }
+function writeCardBox(c){ $('#cardIn').value=JSON.stringify(c,null,1); }
+let previewA=null;
+function previewPlay(urls,start,end,btn){
+  iosPlaybackSession();
+  if(previewA){ previewA.pause(); previewA=null; document.querySelectorAll('.pv.on').forEach(b=>{b.classList.remove('on');b.textContent='▶';}); if(btn&&btn.dataset.was==='1'){ btn.dataset.was=''; return; } }
+  const a=document.createElement('audio'); a.setAttribute('playsinline',''); let k=0; a.src=urls[0];
+  a.onerror=()=>{ if(++k<urls.length){ a.src=urls[k]; a.play().catch(()=>{}); } else toast('이 녹음을 재생할 수 없어요.'); };
+  previewA=a; if(btn){ btn.classList.add('on'); btn.textContent='■'; document.querySelectorAll('.pv').forEach(b=>b.dataset.was=''); btn.dataset.was='1'; }
+  const go=()=>{ try{ a.currentTime=+start||0; }catch(e){} a.play().catch(()=>toast('재생 버튼을 한 번 더 눌러 주세요.')); const t=()=>{ if(previewA!==a) return; if(end&&a.currentTime>=+end){ a.pause(); if(btn){btn.classList.remove('on');btn.textContent='▶';} return; } requestAnimationFrame(t); }; t(); };
+  if(a.readyState>=1) go(); else a.addEventListener('loadedmetadata',go,{once:true});
+}
+async function audioCheck(){
+  const box=$('#audioChk'), c=readCardBox();
+  if(!c||!Array.isArray(c.sections)){ box.innerHTML='<p class="err">카드를 먼저 넣어 주세요.</p>'; return; }
+  box.innerHTML='<p class="hint">위키미디어에서 음원을 확인하는 중…</p>';
+  let pages=[];
+  try{ const names=c.sections.flatMap(s=>[s.commons].concat(s.commons_alt||[])).filter(Boolean); if(names.length) pages=await commonsInfo(names); }
+  catch(e){ box.innerHTML='<p class="err">위키미디어에 연결하지 못했어요. 인터넷 연결을 확인해 주세요.</p>'; return; }
+  const exists=n=>{ const t=('File:'+String(n).replace(/^File:/i,'')).replace(/_/g,' '); return pages.some(p=>p.title===t&&!('missing' in p)&&p.imageinfo); };
+  let changed=false;
+  c.sections.forEach(s=>{ if(s.commons&&!exists(s.commons)){ const alt=(s.commons_alt||[]).find(exists); if(alt){ s.commons=alt; changed=true; } } });
+  if(changed) writeCardBox(c);
+  audioCheck.missing=c.sections.filter(s=>!(s.commons&&exists(s.commons))&&!s.src).length;
+  const q=[c.info&&c.info.composer,c.info&&c.info.piece].filter(Boolean).join(' ');
+  box.innerHTML=`<div class="achk">${c.sections.map((s,i)=>{ const ok=s.commons&&exists(s.commons); return `<div class="arow" data-i="${i}">
+      <p><b>${esc(s.m)}</b> ${ok?'<span class="ok">✓ 음원 있음</span>':'<span class="warn">✗ 음원을 찾지 못함</span>'} <span class="hint">${esc(s.commons||'')}</span></p>
+      ${s.desc?`<p class="hint">${esc(s.desc)}</p>`:''}
+      <p class="row">시작 <input class="sec-n" data-k="start" type="number" min="0" step="1" value="${+s.start||0}">초 · 끝 <input class="sec-n" data-k="end" type="number" min="1" step="1" value="${s.end!=null?+s.end:''}">초
+      ${ok?'<button class="btn ghost small pv" type="button" data-play="seg">▶</button> 구간 듣기':''}</p>
+      <p><button class="link" type="button" data-find="${i}">다른 녹음 찾기</button></p><div class="found"></div></div>`; }).join('')}</div>`;
+  box.querySelectorAll('.arow').forEach(row=>{
+    const i=+row.dataset.i;
+    row.querySelectorAll('.sec-n').forEach(inp=>inp.onchange=()=>{ const c2=readCardBox(); if(!c2) return; const v=inp.value===''?null:Math.max(0,+inp.value); if(v==null) delete c2.sections[i][inp.dataset.k]; else c2.sections[i][inp.dataset.k]=v; writeCardBox(c2); });
+    const pb=row.querySelector('[data-play]'); if(pb) pb.onclick=()=>{ const c2=readCardBox(), s=c2.sections[i]; previewPlay(srcList(s),s.start,s.end,pb); };
+    row.querySelector('[data-find]').onclick=async()=>{
+      const f=row.querySelector('.found'); f.innerHTML='<p class="hint">찾는 중…</p>';
+      let res=[];
+      try{ res=await commonsSearch(q||c.id); }catch(e){ f.innerHTML='<p class="err">검색하지 못했어요.</p>'; return; }
+      if(!res.length){ f.innerHTML='<p class="hint">찾은 녹음이 없어요.</p>'; return; }
+      f.innerHTML=res.map((p,k)=>`<div class="cand"><button class="btn ghost small pv" type="button" data-k="${k}">▶</button> <span>${esc(p.title.replace(/^File:/,''))}</span> <span class="hint">${esc(plainMeta(p,'Artist'))} · ${esc(plainMeta(p,'LicenseShortName'))}</span> <button class="btn small" type="button" data-use="${k}">이것으로</button></div>`).join('');
+      f.querySelectorAll('[data-k]').forEach(b=>b.onclick=()=>{ const p=res[+b.dataset.k]; previewPlay(commonsUrls(p.title),0,40,b); });
+      f.querySelectorAll('[data-use]').forEach(b=>b.onclick=()=>{ const p=res[+b.dataset.use], c2=readCardBox(); c2.sections[i].commons=p.title.replace(/^File:/,'').replace(/ /g,'_'); const lic=plainMeta(p,'LicenseShortName'), art=plainMeta(p,'Artist'); c2.credit=`음원: ${art||'작자 미상'}, ${lic||'라이선스 확인 필요'}, Wikimedia Commons`; writeCardBox(c2); toast('녹음을 바꿨어요. 구간 시작·끝을 다시 맞춰 주세요.'); audioCheck(); });
+    };
+  });
 }
 function copyText(t,msg){
   const done=()=>toast(msg||'복사했어요.');
@@ -2546,7 +2627,7 @@ function openQrPopup(url){
    ========================================================= */
 let C=null, St=null, KEY='', FORM=null, LIMIT=0, BOOTED=false;
 async function startStudent(app){
-  document.title='클라라 — 음악 감상';
+  document.title='음악감상멘토 클라라 — 음악 감상';
   app.innerHTML='<div class="card center"><p>카드를 불러오는 중…</p></div>';
   if(P.get('k')){ const r=await fetch('cards/'+encodeURIComponent(P.get('k'))+'.json',{cache:'no-cache'}); if(!r.ok) throw new Error('card'); C=await r.json(); }
   else C=await unpack(P.get('c'));
@@ -2890,7 +2971,7 @@ function showFinal(){
    해설 화면 (활동이 끝난 뒤 교사가 공개)
    ========================================================= */
 function renderReveal(app,K){
-  document.title='클라라 — 해설';
+  document.title='음악감상멘토 클라라 — 해설';
   let mine=null;
   try{ for(let i=0;i<localStorage.length;i++){ const k=localStorage.key(i); if(k.startsWith('clara-st-'+K.id+'-')){ const v=lsGet(k); if(v&&v.a&&(!mine||(v.a.t1||0)>(mine.a.t1||0))) mine=v; } } }catch(e){}
   const ans=(mine&&mine.a.it)||{};
@@ -2918,7 +2999,7 @@ const CARD_PROMPT=`너는 중학교 음악 감상 활동 앱 '클라라'의 곡 
 
 [할 일]
 1. 웹 검색으로 곡의 작곡가·정식 곡명·시대/장르·악기 편성·조성·박자·빠르기·형식을 확인한다. 가장 널리 알려진 표준 원곡 편성을 기준으로 한다.
-2. Wikimedia Commons에서 이 곡의 녹음 파일(공개 도메인 또는 CC 라이선스)을 찾고, 파일 이름(File: 뒤의 이름)을 sections[].commons에 적는다. credit에 연주자·라이선스·출처를 적는다. 파일을 찾지 못하면 그렇다고 말하고 카드를 만들지 않는다.
+2. Wikimedia Commons에서 이 곡의 녹음 파일(공개 도메인 또는 CC 라이선스)을 찾고, 파일 이름(File: 뒤의 이름)을 sections[].commons에 적고, 다른 후보 파일 이름이 있으면 commons_alt 배열에 적는다. credit에 연주자·라이선스·출처를 적는다. 파일을 찾지 못하면 그렇다고 말하고 카드를 만들지 않는다.
 3. 들려줄 구간을 정한다. 한 곡 전체를 들려줄 때는 구간 1개, 대비되는 부분을 비교할 때는 2~3개(㉠, ㉡, ㉢). 각 구간은 30~60초, start·end는 그 녹음 파일 기준 초.
 4. 문항(items)을 만든다. 모든 정답과 해설은 1번에서 확인한 사실에 근거한다.
    - step 4 [편성]: 보기 6개(정답 1, 오답 5)
