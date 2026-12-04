@@ -2378,10 +2378,11 @@ function srcList(sec){
 }
 /* 학생에게 보낼 카드: 정답·해설·곡 정보(가림이면)를 뺀다 */
 function studentCard(c){
-  const s={v:1,id:c.id,title:c.title,credit:c.credit,sections:c.sections.map(x=>{const o={m:x.m};['commons','src','start','end'].forEach(k=>{if(x[k]!=null)o[k]=x[k];});return o;}),
+  const s={v:1,id:c.id,credit:c.credit,sections:c.sections.map(x=>{const o={m:x.m};['commons','src','start','end'].forEach(k=>{if(x[k]!=null)o[k]=x[k];});return o;}),
     items:c.items.map(it=>{const o={id:it.id,step:it.step,q:it.q,opts:it.opts};if(it.sec)o.sec=it.sec;if(it.easy)o.easy=it.easy;return o;})};
   if(c.moments) s.moments=c.moments;
-  if(!c.blind&&c.info) s.info={composer:c.info.composer,piece:c.info.piece};
+  if(c.info) s.info={composer:c.info.composer,piece:c.info.piece};
+  if(!c.blind) s.show=1;
   return s;
 }
 function revealKey(c){
@@ -2666,7 +2667,7 @@ function runStep(){
   if(id==='listen'){
     const multi=C.sections.length>1;
     Q(`안녕하세요, ${esc(nm)} 학생. 저는 오늘 함께 음악을 들을 클라라예요. 🎹<br>정답을 맞히는 시간이 아니라, 들은 그대로를 이야기하는 시간이에요.`);
-    Q(`${C.title?`오늘 들을 곡: <b>${esc(C.title)}</b><br>`:''}${multi?`음악이 ${C.sections.map(s=>s.m).join('·')} ${C.sections.length}부분으로 나뉘어 있어요. `:''}먼저 위의 재생 버튼을 눌러 ${multi?'모든 부분을':'음악을'} 끝까지 들어 보세요. 질문에 답하는 동안에도 몇 번이든 다시 들을 수 있어요.`);
+    Q(`${C.show&&C.info?`오늘 들을 곡: <b>${esc(C.info.composer||'')} ${esc(C.info.piece||'')}</b><br>`:''}${multi?`음악이 ${C.sections.map(s=>s.m).join('·')} ${C.sections.length}부분으로 나뉘어 있어요. `:''}먼저 위의 재생 버튼을 눌러 ${multi?'모든 부분을':'음악을'} 끝까지 들어 보세요. 질문에 답하는 동안에도 몇 번이든 다시 들을 수 있어요.`);
     renderPlayer();
     const upd=()=>{
       const ok=C.sections.every(s=>(St.plays[s.m]||{}).done);
@@ -2866,7 +2867,7 @@ async function sendForm(){
 }
 function showFinal(){
   const a=St.a, its=C.items.slice().sort((x,y)=>x.step-y.step);
-  const info=C.info?`${esc(C.info.composer||'')} ${esc(C.info.piece||'')}`:esc(C.title||'오늘의 감상곡');
+  const info=C.info?`${esc(C.info.composer||'')} ${esc(C.info.piece||'')}`:'오늘의 감상곡';
   const sense=[a.s1&&`이 음악을 만진다면 '${esc(a.s1)}'.`,a.s2&&`한 단어로는 '${esc(a.s2)}'.`,a.s3p&&`감정이 가장 강했던 곳은 ${esc(a.s3p)}${a.s3w?`, 그 이유는 "${esc(a.s3w)}"`:''}.`,a.s8&&`떠오른 장면(${esc(a.s8s||'')}): ${esc(a.s8)}`].filter(Boolean).join(' ');
   const other=C.sections.length>1?'다른 부분과 나란히 놓고':'처음과 끝을 나란히 놓고';
   const comment=`${esc(a.nm)} 학생은 이 음악을 '${esc(a.s2||'…')}'(이)라는 낱말로 붙잡았어요. ${a.s3p?`${esc(a.s3p)}을(를) 고르고 그 까닭을 소리와 이어 적어 둔 것이 이 카드의 중심이에요.`:''} 다음에 다시 들을 때는 ${other} 들어 보세요. 같은 음악에서 또 다른 느낌을 발견할 수 있을 거예요.`;
@@ -2929,8 +2930,8 @@ const CARD_PROMPT=`너는 중학교 음악 감상 활동 앱 '클라라'의 곡 
    - easy: 질문을 더 쉬운 말로 다시 묻는 문장(힌트 금지, 내용은 같게).
    - ans: 정답 보기의 번호(0부터). ex: 정답 해설 1~2문장.
 
-[형식]
-{"v":1,"id":"영문소문자-하이픈","title":"학생에게 보일 제목(곡명을 가릴 때는 '오늘의 감상곡')","blind":true,
+[형식] (blind:true면 활동 중에는 곡명을 가리고 마지막 감상 카드에서 공개한다. 처음부터 보여 주려면 blind:false)
+{"v":1,"id":"영문소문자-하이픈","blind":true,
  "info":{"composer":"","piece":"","era":"","ensemble":"","key":"","meter_tempo":"","form":""},
  "credit":"음원: 연주자, 라이선스, Wikimedia Commons",
  "sections":[{"m":"㉠","commons":"File_name.ogg","start":0,"end":40,"desc":"이 구간 설명(교사용)"}],
