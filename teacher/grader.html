@@ -157,6 +157,9 @@ const busyW={};
 async function put(name,obj){ lsSave(); if(!db||!B) return; if(busyW[name]){ busyW[name].again=true; return; } busyW[name]={};
   try{ do{ busyW[name].again=false; await db.doc(B+'/'+name).set(obj); }while(busyW[name].again); }catch(e){ st('#st3','저장소에 쓰지 못했어요. 이 브라우저에만 저장했어요.',true); } busyW[name]=null; }
 const saveCards=()=>put('cards',M.cards), saveCfg=()=>put('cfg',M.cfg);
+/* 앱의 예시 카드(cards/ 폴더)는 학생 파일에 정답이 없으므로, 정답은 채점실 안에만 둔다 */
+const BUILTIN={};
+const cardOf=id=>M.cards[id]||BUILTIN[id];
 const saveJ=card=>put('j-'+card,M.j[card]||{}), saveO=card=>put('o-'+card,M.o[card]||{});
 async function dbBoot(){
   try{ db=await use('db'); const u=await use('user'); const id=u&&await u.id(); if(db&&id) B='data/users/'+id; }catch(e){ db=null; }
@@ -250,7 +253,7 @@ $('#loadP').onclick=()=>{ const t=$('#paste').value; if(!t.trim()){ st('#st1','�
 function setRecs(r,from){
   RECS=r; const subs=r.filter(x=>!x.st).length;
   st('#st1',r.length?`${from}에서 클라라 기록 ${r.length}건(제출 ${subs}건, 시작 기록 ${r.length-subs}건)을 읽었어요.`:`${from}에서 클라라 기록을 찾지 못했어요. 응답 시트가 맞는지 확인해 주세요.`,!r.length);
-  const songs=[...new Set(r.map(x=>x.card))]; $('#songSel').innerHTML=songs.map(s=>`<option value="${esc(s)}">${esc(M.cards[s]?((M.cards[s].info||{}).piece||s):s)}${M.cards[s]?'':' (정답 카드 없음)'}</option>`).join('');
+  const songs=[...new Set(r.map(x=>x.card))]; $('#songSel').innerHTML=songs.map(s=>`<option value="${esc(s)}">${esc(cardOf(s)?((cardOf(s).info||{}).piece||s):s)}${cardOf(s)?'':' (정답 카드 없음)'}</option>`).join('');
   CLS='전체'; render(); }
 
 /* ---------- 학생별로 묶고 채점 ---------- */
@@ -259,7 +262,7 @@ const SOUND=/셈여림|세기|크게|작게|커지|작아|여리|세게|빠르|�
 function ruleLv(t){ t=String(t||'').trim(); if(t.length<5) return 0; const s=SOUND.test(t), feel=/느낌|느껴|같았|같다|분위기|슬|기쁘|설레|차분|긴장|무서|편안|웅장|신나|쓸쓸|그리|평온|따뜻|차가/.test(t); return s&&feel&&t.length>=20?2:(s||feel)?1:0; }
 function judgeKey(card,s){ return md5(card+'|'+(s.s3w||'')+'|'+(s.s9||'')).slice(0,16); }
 function group(card){
-  const c=M.cards[card], by={};
+  const c=cardOf(card), by={};
   RECS.filter(r=>r.card===card).forEach(r=>{ (by[r.sid]=by[r.sid]||[]).push(r); });
   const O=M.o[card]||{}, J=M.j[card]||{};
   return Object.entries(by).map(([sid,rs])=>{
@@ -293,7 +296,7 @@ async function render(){
   const card=$('#songSel').value; if(!RECS.length||!card){ $('#board').hidden=true; $('#empty').hidden=false; return; }
   await loadCardStore(card);
   $('#board').hidden=false; $('#empty').hidden=true;
-  const all=group(card), c=M.cards[card];
+  const all=group(card), c=cardOf(card);
   const classes=['전체',...[...new Set(all.map(s=>s.cls))].sort()];
   if(!classes.includes(CLS)) CLS='전체';
   $('#cls').innerHTML=classes.map(k=>`<button type="button" class="tab${k===CLS?' on':''}" data-c="${esc(k)}">${esc(k==='전체'?'전체':clsName(k))}</button>`).join('');
@@ -314,7 +317,7 @@ async function render(){
 
 /* ---------- 학생 상세 ---------- */
 function detail(s){
-  const card=$('#songSel').value, c=M.cards[card], sub=s.sub, O=(M.o[card]=M.o[card]||{}), o=(O[s.osid]=O[s.osid]||{});
+  const card=$('#songSel').value, c=cardOf(card), sub=s.sub, O=(M.o[card]=M.o[card]||{}), o=(O[s.osid]=O[s.osid]||{});
   $('#dT').textContent=`${s.sid} ${s.nm}`;
   const it=(sub&&sub.it)||{}, ql=c?qList(c):Object.keys(it).map(id=>({id,k:id.split('.')[0],m:id.split('.')[1]||''}));
   const lvSel=(k,d)=>`<select data-d="${k}" aria-label="수준"><option value="">${d.by==='교사'?'판정으로 되돌리기':'판정 그대로 ('+(['부족','보통','충분'][d.lv]||'–')+')'}</option>${['부족','보통','충분'].map((t,i)=>`<option value="${i}"${o['d_'+k]==i&&o['d_'+k]!==''&&o['d_'+k]!=null?' selected':''}>${t}로 고치기</option>`).join('')}</select>`;
@@ -348,7 +351,7 @@ $('#dX').onclick=()=>$('#dlg').close();
 /* ---------- 서술 판정 (Claude) ---------- */
 let sample=null; use('sample').then(s=>{ sample=s; if(!s) $('#judge').hidden=true; }).catch(()=>{ $('#judge').hidden=true; });
 $('#judge').onclick=async()=>{
-  const card=$('#songSel').value, J=(M.j[card]=M.j[card]||{}), c=M.cards[card];
+  const card=$('#songSel').value, J=(M.j[card]=M.j[card]||{}), c=cardOf(card);
   const todo=group(card).filter(s=>s.sub&&!s.ds.judged&&(s.sub.s3w||s.sub.s9)); const uniq={}; todo.forEach(s=>uniq[s.ds.jk]=s.sub);
   const items=Object.entries(uniq); if(!items.length){ st('#st3','새로 판정할 서술이 없어요.'); return; }
   if(!sample){ st('#st3','이 화면에서는 Claude를 부를 수 없어요.',true); return; }
