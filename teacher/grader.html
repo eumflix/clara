@@ -169,10 +169,16 @@ async function loadCardStore(card){
 loadCardStore.done={};
 
 /* ---------- 정답 카드 ---------- */
+/* MIDI(컴퓨터 연주) 구간에서는 악기·음색을 묻지 않는다: 편성(4, 한 구간이라도 MIDI면), 독주와 합주·선율 악기(4-1·4-2, 그 구간), 부분 비교의 정답이 음색·연주 인원일 때(7-1) */
+const secMidi=x=>!!x&&(!!x.midi||/\.(mid|midi|kar)$/i.test(String(x.commons||'')));
+function timbreOff(c,k,sec){ const any=(c.sections||[]).some(secMidi);
+  if(k==='4') return any; if(k==='4-1'||k==='4-2') return secMidi(sec); if(k==='7-1') return any&&[4,6].includes(+((c.key||{})['7-1']));
+  return false; }
 function qList(c){ const out=[], skip=new Set(c.skip||[]);
   KEYS.forEach(k=>{ const d=QS[k]; if(skip.has(k)) return; if(d.opt&&(c.key||{})[k]==null) return; if(d.multi&&c.sections.length<2) return;
-    if(d.per&&c.sections.length>1) c.sections.forEach(s=>out.push({k,m:s.m,id:k+'.'+s.m}));
-    else out.push({k,m:d.per?c.sections[0].m:'',id:k}); });
+    if(!d.per&&timbreOff(c,k)) return;
+    if(d.per&&c.sections.length>1) c.sections.forEach(s=>{ if(!timbreOff(c,k,s)) out.push({k,m:s.m,id:k+'.'+s.m}); });
+    else if(!(d.per&&timbreOff(c,k,c.sections[0]))) out.push({k,m:d.per?c.sections[0].m:'',id:k}); });
   return out; }
 const keyOf=(c,x)=>{ const v=(c.key||{})[x.k]; return (v&&typeof v==='object')?v[x.m]:v; };
 const ansText=(c,x)=>QS[x.k].opts[keyOf(c,x)-1]||'';
