@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>클라라</title>
+</head>
+<body>
+<p id="ld" style="font-family:sans-serif;text-align:center;margin-top:40vh;color:#666">클라라를 불러오는 중…</p>
+<script>
+/* 선생님 개인 페이지: 배포용 클라라(../index.html)를 그때그때 불러와 개인 기능(CLARA_ME)을 켠다.
+   배포용이 바뀌면 이 페이지도 저절로 같은 최신판이 된다. */
+(async function(){
+  try{
+    const r=await fetch('../index.html',{cache:'no-cache'});
+    if(!r.ok) throw new Error(r.status);
+    let h=await r.text();
+    h=h.replace(/<head([^>]*)>/i,'<head$1><base href="../"><script>window.CLARA_ME=1<\/script>');
+    document.open(); document.write(h); document.close();
+  }catch(e){
+    document.getElementById('ld').textContent='불러오지 못했어요. 인터넷 연결을 확인하고 새로 고침 해 주세요.';
+  }
+})();
+</script>
+</body>
+</html>
