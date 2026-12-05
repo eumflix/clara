@@ -63,6 +63,7 @@ ol.steps{padding-left:1.3em}ol.steps li{margin:.6em 0}
 .hubnav{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin:12px 0}
 .hb{display:flex;flex-direction:column;align-items:center;gap:4px;border:1px solid var(--line);background:var(--card);border-radius:14px;padding:16px 8px;font:inherit;font-weight:700;color:var(--ink);cursor:pointer}
 .hb span{font-size:1.6rem}.hb:hover{border-color:var(--acc);background:var(--acc2)}
+.songin{font-size:1.25rem;font-weight:700;border:2px solid var(--acc)}.mkopts{display:flex;flex-wrap:wrap;gap:8px 18px;align-items:center;margin:10px 0 0}.mkopts select{width:auto}
 .backbar{margin:8px 0}ul.stat{padding-left:1.1em}ul.stat li{margin:.3em 0}
 .pulse{animation:pulse 1s ease-in-out 4}@keyframes pulse{50%{transform:scale(1.06);box-shadow:0 0 0 6px var(--acc2)}}
 .arow{border-top:1px solid var(--line);padding:8px 0}.arow input.sec-n{width:5.5em;display:inline-block;padding:6px}
@@ -2796,15 +2797,22 @@ function renderSetup(app){
   app.innerHTML=`
   <header class="top"><h1>🎹 음악감상멘토 클라라 <small>음악의 느낌을 천천히 함께 따라가봐요.</small></h1></header>
   <div class="view" id="v-card">
-    <section class="card">
-      <h2>감상곡 카드</h2>
-      <label class="radio"><input type="radio" name="cm" value="paste" ${cm0==='paste'?'checked':''}> 새 곡 카드 생성</label>
-      ${CARD_MAKER_URL?`<p class="row"><a class="btn" id="mkOpen" href="${esc(CARD_MAKER_URL)}">곡명 입력하기 (클로드 로그인 필수)</a><button class="btn ghost" id="pasteC" type="button">📋 카드 붙여넣기</button></p><p class="hint">이 탭에서 카드 만들기가 열려요. 카드가 만들어지면 [카드 보내고 클라라로 돌아가기]를 누르세요. 돌아왔는데 카드가 안 들어갔으면 [📋 카드 붙여넣기]를 누르세요.</p>`:''}
-      <details${CARD_MAKER_URL?'':' open'}><summary class="hint">카드를 직접 붙여넣기</summary>
+    <section class="card mk">
+      <h2>클라라 카드 만들기</h2>
+      <p class="hint">곡명을 넣으면 선생님의 Claude가 감상 활동 카드를 만들어요. (클로드 로그인 필수)</p>
+      <span hidden><input type="radio" name="cm" value="paste" ${cm0==='paste'?'checked':''}><input type="radio" name="cm" value="lib" ${cm0==='lib'?'checked':''}></span>
+      <label class="lbl" for="song">감상곡</label>
+      <input id="song" type="text" class="songin" placeholder="예: 비발디 사계 중 봄 1악장" autocomplete="off" value="${esc(saved.song||'')}">
+      <div class="mkopts"><label>들려줄 방식 <select id="mkMode"><option value="auto">Claude가 알아서</option><option value="one">한 부분만 (구간 1개)</option><option value="two">대비되는 두 부분 비교 (㉠·㉡)</option><option value="three">세 부분 비교 (㉠·㉡·㉢)</option></select></label>
+      <label><input type="checkbox" id="mkBlind" ${saved.blind===false?'':'checked'}> 활동 중에는 곡명 가리기</label></div>
+      <label class="lbl" for="mkExtra">더 바라는 점 <span class="hint">(선택)</span></label>
+      <input id="mkExtra" type="text" placeholder="예: 1악장 처음과 폭풍 부분을 비교하고 싶어요" autocomplete="off" value="${esc(saved.extra||'')}">
+      <p class="row" style="margin-top:12px"><button class="btn big" id="mkGo" type="button">카드 만들기</button><button class="btn ghost" id="exBtn" type="button">예시 곡카드 고르기</button></p>
+      <div id="exBox" ${cm0==='lib'?'':'hidden'}><label class="lbl" for="lib">예시 곡카드</label><select id="lib">${LIBRARY.map(l=>`<option value="${l.k}">${esc(l.name)}</option>`).join('')}</select></div>
+      <p class="hint">[카드 만들기]를 누르면 이 탭에서 Claude가 카드를 만들어요. 다 되면 [카드 보내고 클라라로 돌아가기]를 누르세요. 돌아왔는데 카드가 안 들어갔으면 <button class="link" id="pasteC" type="button">📋 카드 붙여넣기</button></p>
+      <details><summary class="hint">카드를 직접 붙여넣기</summary>
       <textarea id="cardIn" rows="5" placeholder='{"v":1,"id":"...", ...}'>${esc(saved.card||'')}</textarea>
       <p><button class="btn ghost small" id="cpPrompt" type="button">카드 만들기 요청문 복사 (아무 AI에게 붙여넣기)</button></p></details>
-      <label class="radio"><input type="radio" name="cm" value="lib" ${cm0==='lib'?'checked':''}> 준비된 카드에서 고르기</label>
-      <select id="lib">${LIBRARY.map(l=>`<option value="${l.k}">${esc(l.name)}</option>`).join('')}</select>
       <p id="cMsg" class="hint"></p>
     </section>
     <section class="card" id="chkSec">
@@ -2860,7 +2868,7 @@ function renderSetup(app){
   const cm=()=>(document.querySelector('input[name=cm]:checked')||{}).value||'paste';
   const hs=s=>{ let h=5381; for(let i=0;i<s.length;i++) h=((h*33)^s.charCodeAt(i))>>>0; return h.toString(36); };
   const sig=()=>cm()==='lib'?'lib:'+$('#lib').value:'c:'+hs($('#cardIn').value.replace(/\s+/g,''));
-  const persist=()=>lsSet('clara-setup',{f:$('#fUrl').value.trim(),cm:cm(),card:$('#cardIn').value,t:parseInt($('#tmin').value,10)||0,xmode:$('#xmode').value,ok:st.ok,warn:st.warn});
+  const persist=()=>lsSet('clara-setup',{song:$('#song').value.trim(),mode:$('#mkMode').value,blind:$('#mkBlind').checked,extra:$('#mkExtra').value.trim(),f:$('#fUrl').value.trim(),cm:cm(),card:$('#cardIn').value,t:parseInt($('#tmin').value,10)||0,xmode:$('#xmode').value,ok:st.ok,warn:st.warn});
   const cardName=()=>{ if(cm()==='lib') return ((LIBRARY.find(l=>l.k===$('#lib').value)||{}).name||'').replace(/^예시:\s*/,'');
     const c=readCardBox(); if(!c) return ''; const i=c.info||{}; return [i.composer,i.piece].filter(Boolean).join(' · ')||c.id||''; };
   const cardId=()=>cm()==='lib'?$('#lib').value:((readCardBox()||{}).id||'');
@@ -2912,7 +2920,7 @@ function renderSetup(app){
     if(chk.bad.length){ msg.innerHTML=`<span class="err">${esc(chk.bad.join('·'))} 부분에서 재생되는 녹음을 찾지 못했어요. 아래에서 다른 녹음을 고르거나 구글 드라이브 녹음을 넣은 뒤 [다시 확인]을 눌러 주세요.</span>`; audioCheck(); return; }
     doneCheck(chk.c,chk.c._warn); audioCheck();
   };
-  const receiveCard=c=>{ $('#cardIn').value=JSON.stringify(c,null,1); document.querySelector('input[name=cm][value=paste]').checked=true; lsDel('clara-wait'); st.ok=''; persist();
+  const receiveCard=c=>{ $('#cardIn').value=JSON.stringify(c,null,1); document.querySelector('input[name=cm][value=paste]').checked=true; $('#exBox').hidden=true; lsDel('clara-wait'); st.ok=''; persist();
     history.replaceState(null,'','#/card'); show('card'); toast('카드를 받았어요. 음원을 확인할게요.'); checkNow(); };
   $('#chkA').onclick=checkNow;
   $('#toHub').onclick=async()=>{ if(sig()!==st.ok){ await checkNow(); if(sig()!==st.ok) return; } go('hub'); };
@@ -2933,8 +2941,16 @@ function renderSetup(app){
   const tryClip=async quiet=>{ try{ const t=await navigator.clipboard.readText(); if(quiet&&t===lastClip) return; const c=await cardFromText(t); lastClip=t; $('#pasteC')&&$('#pasteC').classList.remove('pulse'); receiveCard(c); }
     catch(e){ if(!quiet){ if(e&&e.name==='NotAllowedError'){ $('#cardIn').closest('details').open=true; $('#cardIn').focus(); toast('아래 칸을 누르고 붙여넣기 해 주세요.'); } else toast('복사한 내용이 카드가 아니에요. 카드 만들기 화면에서 [카드 보내고 클라라로 돌아가기]를 눌러 주세요.'); } } };
   if($('#pasteC')) $('#pasteC').onclick=()=>tryClip(false);
-  if($('#mkOpen')) $('#mkOpen').onclick=e=>{ e.preventDefault(); document.querySelector('input[name=cm][value=paste]').checked=true; persist();
-    lsSet('clara-wait',{t:Date.now(),back:base}); location.href=CARD_MAKER_URL; };
+  /* 카드 만들기: 입력한 곡명·방식을 주소(#q…)에 실어 같은 탭에서 Claude 카드 만들기로 갔다가, 카드를 들고 이 화면으로 돌아온다 */
+  if(saved.mode) $('#mkMode').value=saved.mode;
+  ['song','mkExtra'].forEach(i=>$('#'+i).addEventListener('input',persist)); ['mkMode','mkBlind'].forEach(i=>$('#'+i).addEventListener('change',persist));
+  const hexOf=t=>[...new TextEncoder().encode(t)].map(b=>b.toString(16).padStart(2,'0')).join('');
+  $('#mkGo').onclick=()=>{ const song=$('#song').value.trim(); if(!song){ toast('곡명을 입력해 주세요.'); $('#song').focus(); return; }
+    persist(); lsSet('clara-wait',{t:Date.now(),back:base});
+    const q=JSON.stringify({s:song,m:$('#mkMode').value,b:$('#mkBlind').checked?1:0,x:$('#mkExtra').value.trim()});
+    location.href=CARD_MAKER_URL+'#q'+hexOf(q); };
+  $('#song').addEventListener('keydown',e=>{ if(e.key==='Enter'&&!e.isComposing) $('#mkGo').click(); });
+  $('#exBtn').onclick=()=>{ const on=$('#exBox').hidden; $('#exBox').hidden=!on; document.querySelector(`input[name=cm][value=${on?'lib':'paste'}]`).checked=true; persist(); checkNow(); if(on) $('#lib').focus(); };
   window.onmessage=e=>{ const d=e.data; if(!d||d.t!=='clara-card'||typeof d.h!=='string'||!$('#cardIn')) return;
     unpack(d.h).then(c=>{ try{ e.source&&e.source.postMessage({t:'clara-ack'},e.origin||'*'); }catch(x){} receiveCard(c); window.focus(); }).catch(()=>{}); };
   const backHere=async()=>{ if(document.hidden||!waiting()||!$('#pasteC')||$('#v-card').hidden) return;
