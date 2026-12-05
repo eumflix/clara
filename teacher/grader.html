@@ -157,9 +157,7 @@ const busyW={};
 async function put(name,obj){ lsSave(); if(!db||!B) return; if(busyW[name]){ busyW[name].again=true; return; } busyW[name]={};
   try{ do{ busyW[name].again=false; await db.doc(B+'/'+name).set(obj); }while(busyW[name].again); }catch(e){ st('#st3','저장소에 쓰지 못했어요. 이 브라우저에만 저장했어요.',true); } busyW[name]=null; }
 const saveCards=()=>put('cards',M.cards), saveCfg=()=>put('cfg',M.cfg);
-/* 앱의 예시 카드(cards/ 폴더)는 학생 파일에 정답이 없으므로, 정답은 채점실 안에만 둔다 */
-const BUILTIN={};
-const cardOf=id=>M.cards[id]||BUILTIN[id];
+const cardOf=id=>M.cards[id];
 const saveJ=card=>put('j-'+card,M.j[card]||{}), saveO=card=>put('o-'+card,M.o[card]||{});
 async function dbBoot(){
   try{ db=await use('db'); const u=await use('user'); const id=u&&await u.id(); if(db&&id) B='data/users/'+id; }catch(e){ db=null; }

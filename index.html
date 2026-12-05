@@ -2981,7 +2981,11 @@ function renderSetup(app){
   /* 새 곡: 같은 탭에서 Claude 카드 만들기로 갔다가 카드를 들고 돌아온다(#card=) */
   $('#mkGo').onclick=()=>{ document.querySelector('input[name=cm][value=paste]').checked=true; persist(); lsSet('clara-wait',{t:Date.now(),back:base}); location.href=CARD_MAKER_URL; };
   $('#exBtn').onclick=()=>{ $('#exBox').hidden=!$('#exBox').hidden; };
-  $('#exBox').addEventListener('click',e=>{ const b=e.target.closest('[data-lib]'); if(!b) return; touched=false; $('#lib').value=b.dataset.lib; document.querySelector('input[name=cm][value=lib]').checked=true; persist(); go('chk'); checkNow(); });
+  /* 예시 카드는 곡 카드 만들기를 건너뛰기 위한 것: 미리 만든 카드(정답·해설 포함)를 Claude가 만든 카드와 똑같이 받아서 같은 길로 간다 */
+  $('#exBox').addEventListener('click',async e=>{ const b=e.target.closest('[data-lib]'); if(!b) return; b.disabled=true; let c=null;
+    try{ c=await (await fetch('cards/'+encodeURIComponent(b.dataset.lib)+'.json',{cache:'no-cache'})).json(); }catch(x){} b.disabled=false;
+    if(!c||!Array.isArray(c.sections)){ toast('카드를 불러오지 못했어요. 인터넷 연결을 확인해 주세요.'); return; }
+    receiveCard(c); });
   $('#pasteGo').onclick=()=>{ if(!readCardBox()){ toast('카드를 읽을 수 없어요. { 부터 } 까지 붙여 넣어 주세요.'); return; } document.querySelector('input[name=cm][value=paste]').checked=true; st.ok=''; persist(); go('chk'); checkNow(); };
   window.onmessage=e=>{ const d=e.data; if(!d||d.t!=='clara-card'||typeof d.h!=='string'||!$('#cardIn')) return;
     unpack(d.h).then(c=>{ try{ e.source&&e.source.postMessage({t:'clara-ack'},e.origin||'*'); }catch(x){} receiveCard(c); window.focus(); }).catch(()=>{}); };
