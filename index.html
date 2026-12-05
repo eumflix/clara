@@ -55,6 +55,7 @@ html{scroll-padding-bottom:var(--dockh,0px)}
 .opts{display:grid;gap:6px}
 .opt{text-align:left;border:1px solid var(--line);background:#fff;border-radius:12px;padding:9px 12px;font:inherit;color:var(--ink);cursor:pointer}
 .opt b{color:var(--acc);margin-right:4px}.opt:active{background:var(--acc2)}
+.optmore{display:block;width:100%;margin-top:6px;text-align:left;border:1px dashed var(--acc);background:var(--acc2);color:var(--acc);border-radius:12px;padding:9px 12px;font:inherit;font-weight:700;cursor:pointer}
 .optrow{display:grid;grid-template-columns:auto 1fr;gap:6px;align-items:stretch}.optrow .opt{min-width:0}
 .plb{border:0;border-radius:12px;min-width:46px;background:#efe6ff;color:#4b2fa0;font:inherit;font-weight:700;cursor:pointer}.plb.on{background:#8a63d8;color:#fff}
 .opthint{margin:0 0 6px;line-height:1.5}
@@ -137,6 +138,7 @@ body.vn #dock{background:rgba(28,20,62,.66);-webkit-backdrop-filter:blur(10px);b
 body.vn #dock .opt{background:rgba(255,255,255,.94);border:1px solid #fff;box-shadow:0 2px 8px rgba(0,0,0,.18);border-radius:12px;padding:5px 12px;line-height:1.4}
 body.vn #dock .opts{gap:5px}
 body.vn #dock .opt:active{background:#efe6ff}
+body.vn #dock .optmore{margin:5px 2px 0;width:calc(100% - 4px);background:rgba(218,204,250,.96);color:#3f2790;border:1px solid #fff;box-shadow:0 2px 8px rgba(0,0,0,.18);border-radius:12px;padding:5px 12px;line-height:1.4}body.vn #dock .optmore:active{background:#cdbcf5}
 body.vn #dock .plb{background:rgba(255,255,255,.94);box-shadow:0 2px 8px rgba(0,0,0,.18)}body.vn #dock .plb.on{background:#8a63d8}
 .momt{display:inline-block;background:rgba(255,255,255,.94);color:var(--ink);border-radius:12px;padding:5px 12px;box-shadow:0 2px 8px rgba(0,0,0,.18)}
 .segtabs{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 6px}
@@ -3804,9 +3806,9 @@ function askChoice(o){
     cur=left[0]; draw(); };
   const draw=()=>{
     const d=dock(`${per?`<div class="segtabs">${per.map(m=>`<button type="button" class="segt${m===cur?' on':''}${pick[m]?' done':''}" data-m="${m}"><b>${m}</b>${pick[m]?` ${esc(pick[m])}`:' 고르는 중'}</button>`).join('')}</div>`:''}${o.hint?`<p class="hint opthint">${esc(o.hint)}</p>`:''}<div class="opts">${shown.map((t,i)=>{ const b=`<button class="opt" type="button" data-i="${i}"><b>${i+1}</b> ${o.sw&&o.sw(t)?`<span class="sw" style="background:${o.sw(t)}"></span>`:''}${esc(t)}</button>`;
-      return o.snd?`<div class="optrow"><button class="plb" type="button" data-s="${o.snd(t)}" aria-label="${i+1}번 예시 리듬 듣기">▶</button>${b}</div>`:b; }).join('')}</div>
+      return o.snd?`<div class="optrow"><button class="plb" type="button" data-s="${o.snd(t)}" aria-label="${i+1}번 예시 리듬 듣기">▶</button>${b}</div>`:b; }).join('')}</div>${o.more&&o.more.length&&shown.length<o.opts.length+o.more.length?'<button class="optmore" id="moreB" type="button">더 많은 선택지 중에 고르기</button>':''}
       ${o.free?`<div class="inrow"><textarea id="ta" rows="1" placeholder="직접 써도 돼요"></textarea><button class="btn send" id="sendT" type="button">보내기</button></div>`:''}
-      <div class="row sm">${o.easy?'<button class="link" id="easyB" type="button">잘 모르겠어요</button>':''}${o.more&&o.more.length&&shown.length<o.opts.length+o.more.length?'<button class="link" id="moreB" type="button">더보기</button>':''}</div>`);
+      <div class="row sm">${o.easy?'<button class="link" id="easyB" type="button">잘 모르겠어요</button>':''}</div>`);
     d.querySelectorAll('.opt').forEach(b=>b.onclick=()=>choose(shown[+b.dataset.i],{picked:true}));
     d.querySelectorAll('.plb').forEach(b=>b.onclick=()=>Rhythm.play(+b.dataset.s,b));
     d.querySelectorAll('.segt').forEach(b=>b.onclick=()=>{ cur=b.dataset.m; draw(); });
@@ -3814,7 +3816,7 @@ function askChoice(o){
       const send=()=>{ const v=ta.value.trim(); if(!v||!meaningful(v)){ say(T('답이 비어 있어요. 보기에서 고르거나 직접 적어 주세요.','답이 비어 있어요. 보기에서 고르거나 직접 적어 주세요.')); return; } choose(v,{picked:false}); };
       $('#sendT',d).onclick=send; ta.addEventListener('keydown',e=>{ if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();send();} }); }
     if(o.easy) $('#easyB',d).onclick=()=>{ me('잘 모르겠어요'); say(o.easy); };
-    const mb=$('#moreB',d); if(mb) mb.onclick=()=>{ me('더보기'); shown=o.opts.concat(o.more); say(T(`보기를 ${o.opts.length+1}번부터 더 보여 줄게요.`,`보기를 ${o.opts.length+1}번부터 더 보여 줄게요.`)); draw(); };
+    const mb=$('#moreB',d); if(mb) mb.onclick=()=>{ me('더 많은 선택지 중에 고르기'); shown=o.opts.concat(o.more); say(T(`보기를 ${o.opts.length+1}번부터 더 보여 줄게요.`,`보기를 ${o.opts.length+1}번부터 더 보여 줄게요.`)); draw(); };
   };
   draw();
 }
