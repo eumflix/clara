@@ -2438,7 +2438,10 @@ const ENTRY_DEFAULT={sid:'1298231496',nm:'1692907029',data:'1596375746'}; /* 템
 const TEMPLATE_COPY_URL='https://docs.google.com/forms/d/1gqouFm4Ty9XlrE9JuxnHkUu5q1oQJK4cc6nAG0ZdPfU/copy'; /* 원본 클라라 제출 폼 */
 const GRADER_URL='https://claude.ai/artifact/NGaV5WhnciJWU1RzzQzBpY'; /* 클라라 채점실 아티팩트 */
 const CARD_MAKER_URL='https://claude.ai/artifact/NicB7NobLTHmyekv1kVJDQ'; /* 클라라 카드 만들기 아티팩트 */
-const LIBRARY=[{k:'moonlight',name:'예시: 베토벤 〈월광〉 소나타 ㉠1악장·㉡3악장 처음 부분'}];
+const LIBRARY=[{k:'moonlight',name:'예시: 베토벤 〈월광〉 소나타 ㉠1악장·㉡3악장 처음 부분'},
+  {k:'vivaldi-spring',name:'예시: 비발디 《사계》 중 〈봄〉 1악장 (협주곡, 한 부분)'},
+  {k:'bach-cello-prelude',name:'예시: 바흐 무반주 첼로 모음곡 1번 〈프렐류드〉 (독주, 한 부분)'},
+  {k:'grieg-mountain-king',name:'예시: 그리그 〈산속 마왕의 궁전에서〉 ㉠처음·㉡끝 (두 부분 비교)'}];
 
 const $=(s,r=document)=>r.querySelector(s);
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
