@@ -132,7 +132,7 @@ body.exam #vn,body.exam #chat,body.exam .final{-webkit-user-select:none;user-sel
 #logov h2{color:#fff}#logov .msg{max-width:92%}
 body.vn #player{position:fixed;left:0;right:0;top:0;z-index:5;background:rgba(24,16,56,.55);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);border-bottom:1px solid rgba(255,255,255,.15);padding:8px 10px 6px}
 body.vn #player>*{max-width:720px;margin-left:auto;margin-right:auto}
-body.vn .credit{color:#d9cdf5}
+body.vn #player .credit{display:none}
 body.vn #guardchip{bottom:calc(var(--dockh,0px) + var(--boxh,0px) + 14px)}
 body.vn #dock{background:rgba(28,20,62,.66);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);border-top:1px solid rgba(255,255,255,.18)}
 body.vn #dock .opt{background:rgba(255,255,255,.94);border:1px solid #fff;box-shadow:0 2px 8px rgba(0,0,0,.18);border-radius:12px;padding:5px 12px;line-height:1.4}
@@ -3462,7 +3462,7 @@ async function startStudent(app){
   buildSteps();
   if(C.sections.some(s=>isMidi(s.commons))){ app.innerHTML='<div class="card center"><p>음악을 준비하는 중… (잠시만요)</p></div>'; for(const s of C.sections) await prepareMidi(s); }
   renderStudentShell(app);
-  if(P.get('test')){ const rb=document.createElement('button'); rb.type='button'; rb.className='btn ghost small'; rb.textContent='🔄 처음부터 하기 (테스트용)'; rb.style.cssText='position:fixed;right:8px;top:calc(var(--plh,0px) + 6px);z-index:9;opacity:.7'; rb.onclick=()=>{ if(!confirm('이 기기에 저장된 진행 상황을 지우고 처음부터 다시 할까요?')) return; save.off=true; lsDel(KEY); location.reload(); }; document.body.appendChild(rb); }
+  if(P.get('test')){ const rb=document.createElement('button'); rb.type='button'; rb.className='btn ghost small'; rb.textContent='🔄 처음부터 하기 (테스트용)'; rb.style.cssText='position:fixed;left:8px;top:calc(var(--plh,0px) + 6px);z-index:9;opacity:.7'; rb.onclick=()=>{ if(!confirm('이 기기에 저장된 진행 상황을 지우고 처음부터 다시 할까요?')) return; save.off=true; lsDel(KEY); location.reload(); }; document.body.appendChild(rb); }
   examLock();
   if(St.si>0){ replayLog(); guardStart(); timerStart(); liveStart(); }
   runStep();
@@ -4235,7 +4235,7 @@ function showFinal(){
     :`<p><b>2. 내가 고른 소리의 특징:</b></p><ul>${feats.map(f=>`<li>${esc(f[0])}: ${esc(f[1]||'(미응답)')}</li>`).join('')}</ul>`;
   const html=`<div class="final">
     <h3>🎹 클라라의 음악 감상 ${X?'정리와 해설':'카드'}</h3>
-    <p><b>1. 곡 정보:</b> ${info} / 작성자: ${esc(a.sid)} ${esc(a.nm)}</p>${facts.length?`<ul>${facts.map(x=>`<li>${x[0]}: ${esc(x[1])}</li>`).join('')}</ul>`:''}${C.about?`<p class="hint">${esc(C.about)}</p>`:''}
+    <p><b>1. 곡 정보:</b> ${info} / 작성자: ${esc(a.sid)} ${esc(a.nm)}</p>${facts.length?`<ul>${facts.map(x=>`<li>${x[0]}: ${esc(x[1])}</li>`).join('')}</ul>`:''}${C.about?`<p class="hint">${esc(C.about)}</p>`:''}${C.credit?`<p class="credit" style="color:var(--mute)">${esc(C.credit)}</p>`:''}
     ${featHtml}
     <p><b>3. 내가 선택한 감각과 순간:</b> ${sense||'(미응답)'}</p>
     <p><b>4. 내가 직접 작성한 감상평:</b> ${a.s9x?'(작성하지 않음)':esc(a.s9||'(미응답)')}</p>
