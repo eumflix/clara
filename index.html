@@ -112,6 +112,9 @@ body.helper #sprite.photo #spr.in{animation:sprin .4s ease-out}
 .vnme{color:#6b4fc4;font-size:.9rem;border-left:3px solid #c9b8f2;padding:1px 0 1px 8px;margin-bottom:.6em}
 #sndbtn{position:absolute;right:92px;top:-14px;border:0;background:rgba(40,28,80,.82);color:#fff;border-radius:14px;padding:3px 10px;font:inherit;font-size:.8rem;cursor:pointer}
 #logbtn{position:absolute;right:10px;top:-14px;border:0;background:rgba(40,28,80,.82);color:#fff;border-radius:14px;padding:3px 12px;font:inherit;font-size:.8rem;cursor:pointer}
+#gblock{position:fixed;inset:0;z-index:40;background:rgba(20,14,48,.96);display:flex;align-items:center;justify-content:center;padding:16px}#gblock .in{background:#fff;color:#222;border-radius:14px;padding:18px 16px;max-width:360px;text-align:center}#gblock h2{margin:.2em 0 .5em;font-size:1.15em}
+body.exam #vn,body.exam #chat,body.exam .final{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.livet{width:100%;border-collapse:collapse;font-size:.9em}.livet td,.livet th{border-bottom:1px solid #e3def3;padding:4px 6px;text-align:left}.livet .on{color:#1a7f3c;font-weight:600}.livet .off{color:#b3261e;font-weight:600}.livet .sub{color:#555}.livet .aw{color:#c26a00;font-weight:600}
 #logov{position:fixed;inset:0;z-index:25;background:rgba(20,14,48,.93);overflow:auto;padding:16px 12px 40px}
 #logov .in{max-width:720px;margin:0 auto;display:flex;flex-direction:column;gap:10px}
 #logov h2{color:#fff}#logov .msg{max-width:92%}
@@ -2426,6 +2429,9 @@ const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;'
 const P=new URLSearchParams(location.search);
 /* 말투: 기본은 활동판(다정하게 이끄는 말투), 주소에 m=e가 있으면 평가판(담백한 말투) */
 const EXAM=P.get('m')==='e';
+/* 선생님 개인 페이지(/me/): 제출함·실시간 접속 설정을 이 기기에 저장해 두고 바로 곡 카드부터 시작한다 */
+const ME=!!window.CLARA_ME;
+const meCfg=()=>lsGet('clara-me')||{};
 const T=(e,a)=>EXAM?e:a;
 /* 클라라 배치: 기본은 대화창 위 작은 원형 초상(수업 도우미), 주소에 look=full이면 화면을 채우는 큰 그림 */
 const LOOK=P.get('look')==='full'?'full':'helper';
@@ -2513,11 +2519,28 @@ function studentCard(c){
   const w=QORDER.filter(k=>QS[k].opt&&c.key&&c.key[k]!=null&&!(c.skip||[]).includes(k)); if(w.length) s.with=w;
   if(c.moments) s.moments=c.moments;
   if(c.about) s.about=c.about;
+  const fv=feelOf(c); if(fv) s.feel=fv;
   if(Array.isArray(c.relisten)&&c.relisten.length) s.relisten=c.relisten.map(r=>({m:r.m,t:+r.t||0,tip:r.tip||''}));
   if(c.info){ s.info={composer:c.info.composer,piece:c.info.piece}; ['composer_en','work_en'].forEach(k=>{ if(c.info[k]) s.info[k]=c.info[k]; }); }
   if(!c.blind) s.show=1;
   if(c.xk) s.xk=c.xk;
   return s;
+}
+/* 곡마다 다른 느낌 어휘(촉감·느낌 낱말)와 맞장구. 객관적인 소리 질문의 보기는 바꾸지 않는다 */
+function feelOf(c){
+  const f=c&&c.feel; if(!f||typeof f!=='object') return null;
+  const ok=s=>typeof s==='string'&&s.trim()&&/[가-힣]/.test(s)&&!/[<>]/.test(s);
+  const list=(a,max,lim)=>Array.isArray(a)?a.map(x=>String(x||'').trim()).filter(x=>ok(x)&&x.length<=lim).filter((x,i,arr)=>arr.indexOf(x)===i).slice(0,max):[];
+  const o={}, s1=list(f.s1,8,22), s2=list(f.s2,8,8);
+  if(s1.length>=4) o.s1=s1; if(s2.length>=4) o.s2=s2;
+  if(f.react&&typeof f.react==='object'){ const r={}; ['s1','s2','s3why','s8','color'].forEach(k=>{ const L=list(f.react[k],4,70); if(L.length) r[k]=L; }); if(Object.keys(r).length) o.react=r; }
+  return Object.keys(o).length?o:null;
+}
+/* 카드 어휘를 먼저 보이고, 모자라면 기본 어휘로 채운다(더보기는 기본 어휘) */
+function feelOpts(k,base,more){
+  const f=C.feel&&C.feel[k]; if(!f) return {opts:base,more};
+  const all=f.concat(base,more).filter((x,i,a)=>a.indexOf(x)===i);
+  return {opts:all.slice(0,8),more:all.slice(8,14)};
 }
 /* 새 형식(v2) 카드의 소리 질문 목록: [{k:'5-1', m:'㉠', id:'5-1.㉠'}] */
 function qList(c){
@@ -2703,15 +2726,14 @@ function renderSetup(app){
     <h2>3. 활동 설정</h2>
     <label class="lbl">제한 시간 (분, 0이면 제한 없음)</label>
     <input id="tmin" type="number" min="0" max="120" value="${saved.t!=null?saved.t:25}">
-    <label class="lbl">활동 방식</label>
-    <select id="mode"><option value="a">활동(연습) — 클라라가 다정하게 이끌고, 끝에 다시 들어 볼 곳을 알려 줘요</option><option value="e" ${saved.mode==='e'?'selected':''}>평가 — 담백한 말투, 기록을 남기는 평가 모드</option></select>
-    <p class="hint" id="modeH"></p>
-    <label class="lbl" for="xmode">해설 보여 주기</label>
+    <label class="lbl" for="xmode">활동 링크의 해설</label>
     <select id="xmode"><option value="now">제출하면 바로 — 클라라가 학생이 쓴 내용을 정리하며 해설해 줘요</option><option value="l" ${saved.xmode==='l'?'selected':''}>선생님이 나중에 공개 — 해설 링크를 따로 나눠 줘요</option></select>
     <p class="hint" id="xmodeH"></p>
   </section>
-  <p class="center"><button class="btn big" id="make" type="button">학생 링크 만들기</button></p>
+  <p class="center row"><button class="btn big" id="make" type="button">활동 링크 만들기</button><button class="btn big ghost" id="makeE" type="button">평가용 링크 만들기</button></p>
+  <p class="hint center">평가용 링크: 엄격한 기록(이탈하면 확인을 눌러야 계속, 붙여넣기·복사 막기, 자동 완성 끄기) · 차분한 말투 · 기본 표정만 · 해설 없음 · 학생의 선택에 반응하지 않음. 해설은 모두 끝난 뒤 해설 링크로 공개해요.</p>
   <section class="card" id="out" hidden></section>`;
+  if(ME) meSetup(saved);
   $('#resetSetup').onclick=()=>{ if(!confirm('입력한 폼 주소·카드·설정을 모두 지우고 처음부터 할까요?')) return; lsDel('clara-setup'); location.href=location.pathname; };
   $('#cpPrompt').onclick=()=>copyText(CARD_PROMPT,'요청문을 복사했어요. Claude에게 붙여넣고 곡명을 적어 보내세요.');
   $('#fUrl').oninput=()=>{ const f=parseForm($('#fUrl').value); $('#fMsg').textContent=!$('#fUrl').value.trim()?'':!f?'폼 주소를 알아볼 수 없어요.':(f.entry||ENTRY_DEFAULT)?'연결할 수 있는 주소예요.':'이 주소만으로는 칸 번호를 알 수 없어요. 미리 채워진 링크를 붙여넣어 주세요.'; };
@@ -2751,27 +2773,26 @@ function renderSetup(app){
   if($('#pasteF')) $('#pasteF').onclick=pasteF;
   if($('#mkCopy')) $('#mkCopy').addEventListener('click',()=>{ renderSetup.waiting=true; });
   document.addEventListener('visibilitychange',()=>{ if(!document.hidden&&renderSetup.waiting&&$('#pasteF')&&!parseForm($('#fUrl').value)){ $('#pasteF').classList.add('pulse'); $('#pasteF').scrollIntoView({block:'center',behavior:'smooth'}); toast('새 폼 주소를 복사했다면 [복사한 주소 붙여넣기]를 누르세요.'); } });
-  const persist=()=>{ const cmEl=document.querySelector('input[name=cm]:checked'); lsSet('clara-setup',{f:$('#fUrl').value.trim(),cm:cmEl?cmEl.value:'lib',card:$('#cardIn').value,t:parseInt($('#tmin').value,10)||0,mode:$('#mode').value,xmode:$('#xmode').value}); };
-  ['fUrl','cardIn','tmin','mode'].forEach(i=>$('#'+i).addEventListener('input',persist));
-  $('#mode').addEventListener('change',persist); $('#xmode').addEventListener('change',persist);
-  const xmodeH=()=>{ $('#xmodeH').textContent=$('#xmode').value==='l'?'제출 뒤에는 학생 답과 감상만 정리해 보여 줘요. 모두 끝난 뒤 아래에 나오는 해설 링크를 주세요.':($('#mode').value==='e'?'평가에서는 먼저 낸 학생이 친구에게 답을 알려 줄 수 있어요. 한꺼번에 공개하려면 \'나중에 공개\'를 고르세요.':'제출하면 클라라가 학생의 답 옆에 정답과 풀이를 붙여 정리해 줘요.'); };
-  $('#xmode').addEventListener('change',xmodeH); $('#mode').addEventListener('change',xmodeH); xmodeH();
-  const modeH=()=>{ $('#modeH').innerHTML=$('#mode').value==='e'?'평가 모드: 붙여넣기를 막고, 화면 이탈·분할·다시 시작·대량 입력·음원을 들은 시간을 기록해 제출과 함께 보내요. 보기 순서는 학생마다 달라요. 시작하면 바로 \'시작 기록\'이 제출함에 들어가서, 제출하지 않고 나간 학생도 보여요. 채점은 <b>클라라 채점실</b>에서 해요.':'활동(연습): 이탈 기록은 남기되 경고를 가볍게 하고, 붙여넣기는 막지 않아요.'; };
-  $('#mode').addEventListener('change',modeH); modeH();
+  const persist=()=>{ const cmEl=document.querySelector('input[name=cm]:checked'); lsSet('clara-setup',{f:$('#fUrl').value.trim(),cm:cmEl?cmEl.value:'lib',card:$('#cardIn').value,t:parseInt($('#tmin').value,10)||0,xmode:$('#xmode').value}); };
+  ['fUrl','cardIn','tmin'].forEach(i=>$('#'+i).addEventListener('input',persist));
+  $('#xmode').addEventListener('change',persist);
+  const xmodeH=()=>{ $('#xmodeH').textContent=$('#xmode').value==='l'?'제출 뒤에는 학생 답과 감상만 정리해 보여 줘요. 모두 끝난 뒤 아래에 나오는 해설 링크를 주세요.':'제출하면 클라라가 학생의 답 옆에 정답과 풀이를 붙여 정리해 줘요.'; };
+  $('#xmode').addEventListener('change',xmodeH); xmodeH();
   document.querySelectorAll('input[name=cm]').forEach(r=>r.addEventListener('change',persist));
-  $('#make').onclick=async()=>{
+  const make=async mode=>{
     const out=$('#out'); out.hidden=false;
     const fRaw=$('#fUrl').value.trim(), f=parseForm(fRaw), cm=document.querySelector('input[name=cm]:checked').value, t=Math.max(0,Math.min(120,parseInt($('#tmin').value,10)||0));
-    const mode=$('#mode').value, xmode=$('#xmode').value; lsSet('clara-setup',{f:fRaw,cm,card:$('#cardIn').value,t,mode,xmode});
+    const xmode=mode==='e'?'l':$('#xmode').value; persist();
     const p=new URLSearchParams();
     let full=null;
     const say=m=>{ out.innerHTML='<p class="hint">'+esc(m)+'</p>'; };
-    $('#make').disabled=true;
+    $('#make').disabled=$('#makeE').disabled=true;
+    let cardId=$('#lib').value;
     try{
     if(cm==='lib'){
       p.set('k',$('#lib').value);
       let lc=null; try{ const r=await fetch('cards/'+encodeURIComponent($('#lib').value)+'.json',{cache:'no-cache'}); lc=await r.json(); }catch(e){}
-      if(lc){ const chk=await ensurePlayable(lc,false,say); if(chk.bad.length){ out.innerHTML=`<p class="err">${esc(chk.bad.join('·'))} 음원이 이 기기에서 재생되지 않아요. 인터넷 연결을 확인하거나 다른 카드를 골라 주세요.</p>`; return; } }
+      if(lc){ cardId=lc.id||cardId; const chk=await ensurePlayable(lc,false,say); if(chk.bad.length){ out.innerHTML=`<p class="err">${esc(chk.bad.join('·'))} 음원이 이 기기에서 재생되지 않아요. 인터넷 연결을 확인하거나 다른 카드를 골라 주세요.</p>`; return; } }
     }
     else{
       try{ full=JSON.parse($('#cardIn').value.replace(/^[^{]*/,'').replace(/[^}]*$/,'')); }catch(e){ out.innerHTML='<p class="err">카드를 읽을 수 없어요. Claude가 준 { 부터 } 까지를 그대로 붙여넣어 주세요.</p>'; return; }
@@ -2782,18 +2803,19 @@ function renderSetup(app){
       if(chk.bad.length){ out.innerHTML=`<p class="err">${esc(chk.bad.join('·'))} 구간에서 재생되는 녹음을 찾지 못했어요. 위 [음원 확인]에서 다른 녹음을 골라 준 뒤 다시 눌러 주세요.</p>`; audioCheck(); return; }
       let sc=studentCard(full);
       if(xmode!=='l'&&checkCard(full,true).length===0) sc.xk=await seal(revealKey(full),full.id);
-      p.set('c',await pack(sc));
+      p.set('c',await pack(sc)); cardId=full.id;
     }
-    } finally { $('#make').disabled=false; }
+    } finally { $('#make').disabled=$('#makeE').disabled=false; }
     if(f){ p.set('f',f.id); const en=f.entry; if(en&&!(ENTRY_DEFAULT&&en.sid===ENTRY_DEFAULT.sid&&en.nm===ENTRY_DEFAULT.nm&&en.data===ENTRY_DEFAULT.data)) p.set('e',[en.sid,en.nm,en.data].join('.')); }
     if(t) p.set('t',t);
     if(mode==='e') p.set('m','e');
     if(xmode==='l') p.set('h','l');
+    if(ME&&meCfg().lvId) p.set('lv',meCfg().lvId);
     const base=location.href.split(/[?#]/)[0];
     const link=base+'?'+p.toString();
     const ready=f&&(f.entry||ENTRY_DEFAULT);
     let html='<p class="ok">✓ 모든 구간의 음원이 재생되는 것을 확인했어요.</p>'+((full&&full._warn)||[]).map(w=>`<p class="err">⚠ ${esc(w)}</p>`).join('');
-    html+=`<h2>학생 링크</h2>
+    html+=`<h2>${mode==='e'?'평가용 링크':'활동 링크'}</h2>
       ${ready?'':'<p class="warn">제출함이 연결되지 않아 <b>미리보기용</b> 링크입니다. 학생 답이 제출되지 않아요.</p>'}
       <textarea readonly rows="3" id="lnk">${esc(link)}</textarea>
       <p class="row"><button class="btn" id="cpL" type="button">링크 복사</button><button class="btn" id="qrL" type="button">QR 코드</button><a class="btn ghost" id="opL" href="${esc(link+(link.includes('?')?'&':'?')+'test=1')}" target="clara-preview" rel="noopener">미리보기 (새 탭)</a></p>
@@ -2819,8 +2841,65 @@ function renderSetup(app){
       else $('#lnH').textContent='링크 길이 '+link.length+'자 — 줄이지 못했어요. 길어서 QR이 촘촘하니 화면을 크게 띄우거나 게시판에 올려 주세요.';
     });
     if($('#cpX')) $('#cpX').onclick=()=>copyText($('#xl').value,'해설 링크를 복사했어요.');
+    if(ME) liveWatch(cardId);
     out.scrollIntoView({behavior:'smooth'});
   };
+  $('#make').onclick=()=>make('a'); $('#makeE').onclick=()=>make('e');
+}
+/* ---------- 개인 페이지: 내 설정 · 실시간 현황 ---------- */
+function meSetup(saved){
+  document.title='클라라 — 내 페이지';
+  const cfg=meCfg(), fs=$('#fUrl').closest('section');
+  if(saved.cm==null){ const r=document.querySelector('input[name=cm][value=paste]'); if(r) r.checked=true; } /* 처음엔 새 곡 카드부터 */
+  const top=document.createElement('section'); top.className='card'; top.id='liveSec';
+  top.innerHTML=`<h2>📡 실시간 현황</h2><p class="row"><select id="lvCard"></select><button class="btn ghost small" id="lvGo" type="button">보기</button><button class="btn ghost small" id="lvStop" type="button" hidden>멈추기</button></p><div id="liveBox" class="hint">${cfg.lvId?'링크를 만들면 그 곡의 접속 현황이 여기에 보여요.':'아래 [내 설정]에서 실시간 접속 주소를 넣으면 쓸 수 있어요.'}</div>`;
+  const hdr=document.querySelector('#app header.top'); hdr.after(top);
+  const sec=document.createElement('section'); sec.className='card'; sec.id='meSec';
+  const need=!parseForm($('#fUrl').value)||!cfg.lvId;
+  sec.innerHTML=`<details${need?' open':''}><summary><b>⚙️ 내 설정</b> <span class="hint">이 기기에 저장돼요. 처음 한 번만</span></summary><div id="meForm"></div>
+    <h3>실시간 접속 (앱스스크립트)</h3>
+    <label class="lbl" for="lvUrl">웹 앱 주소</label><input id="lvUrl" type="url" placeholder="https://script.google.com/macros/s/.../exec">
+    <label class="lbl" for="lvKey">조회 비밀번호 (앱스스크립트에 정한 것)</label><input id="lvKey" type="password" autocomplete="off">
+    <p class="row"><button class="btn ghost small" id="lvSave" type="button">저장하고 연결 확인</button></p><p class="hint" id="lvMsg"></p>
+    <details><summary class="hint">처음 설정 방법</summary><ol class="steps hint">
+      <li>새 구글 시트를 만들고 [확장 프로그램 → Apps Script]를 엽니다.</li>
+      <li><a href="https://github.com/eumflix/clara/blob/main/me/clara-live.gs" target="_blank" rel="noopener">clara-live.gs</a> 내용을 모두 복사해 붙여 넣고, 맨 위 <code>KEY</code>에 비밀번호를 정해 적은 뒤 저장합니다.</li>
+      <li>[배포 → 새 배포 → 웹 앱], 실행: 나, 액세스: 모든 사용자 → 배포 → 권한 허용.</li>
+      <li>나온 웹 앱 주소와 비밀번호를 위에 넣고 [저장하고 연결 확인]을 누릅니다.</li></ol></details></details>`;
+  $('#app').appendChild(sec);
+  document.querySelectorAll('#app > section.card > h2').forEach(h=>{ h.textContent=h.textContent.replace(/^2\. /,'1. ').replace(/^3\. /,'2. '); });
+  const mf=$('#meForm'); [...fs.children].forEach(ch=>{ if(ch.tagName==='H2'){ const h=document.createElement('h3'); h.textContent='제출함 (구글폼)'; mf.appendChild(h); } else mf.appendChild(ch); }); fs.remove();
+  $('#lvUrl').value=cfg.lvUrl||''; $('#lvKey').value=cfg.key||'';
+  $('#lvSave').onclick=async()=>{ const u=$('#lvUrl').value.trim(), m=u.match(/script\.google\.com\/macros\/s\/([A-Za-z0-9_-]+)\/exec/);
+    if(!m){ $('#lvMsg').textContent='웹 앱 주소(…/exec)를 붙여 넣어 주세요.'; return; }
+    const c=Object.assign(meCfg(),{lvUrl:u,lvId:m[1],key:$('#lvKey').value}); lsSet('clara-me',c);
+    $('#lvMsg').textContent='확인하는 중…'; const r=await liveFetch('');
+    $('#lvMsg').textContent=r&&r.ok?'✓ 연결됐어요. 이제 만드는 링크에 실시간 접속 신호가 들어가요.':r&&r.err==='key'?'연결은 되지만 비밀번호가 맞지 않아요.':'연결하지 못했어요. 주소와 배포 설정(액세스: 모든 사용자)을 확인해 주세요.'; liveCards(); };
+  $('#lvGo').onclick=()=>liveWatch($('#lvCard').value);
+  $('#lvStop').onclick=()=>{ clearInterval(liveWatch.iv); liveWatch.iv=0; $('#lvStop').hidden=true; };
+  liveCards();
+}
+function liveCards(){ const sel=$('#lvCard'); if(!sel) return; const cs=meCfg().cards||[]; const cur=sel.value;
+  sel.innerHTML='<option value="">모든 곡</option>'+cs.map(c=>`<option value="${esc(c)}">${esc(c)}</option>`).join(''); if(cur) sel.value=cur; }
+async function liveFetch(card,extra){ const c=meCfg(); if(!c.lvUrl) return null;
+  try{ const r=await fetch(c.lvUrl+'?'+new URLSearchParams(Object.assign({a:'live',card:card||'',k:c.key||''},extra||{})),{credentials:'omit'}); return await r.json(); }catch(e){ return null; } }
+function liveWatch(card){
+  const c=meCfg(); if(!c.lvUrl||!$('#liveBox')) return;
+  if(card){ c.cards=[card].concat((c.cards||[]).filter(x=>x!==card)).slice(0,10); lsSet('clara-me',c); liveCards(); $('#lvCard').value=card; }
+  clearInterval(liveWatch.iv); $('#lvStop').hidden=false;
+  const draw=async()=>{ const r=await liveFetch(card), box=$('#liveBox'); if(!box) return;
+    if(!r||!r.ok){ box.innerHTML=`<p class="err">${r&&r.err==='key'?'비밀번호가 맞지 않아요. [내 설정]을 확인해 주세요.':'현황을 불러오지 못했어요. 잠시 뒤 다시 시도해요.'}</p>`; return; }
+    const now=r.now||Date.now(), rows=(r.rows||[]).sort((a,b)=>String(a.sid).localeCompare(String(b.sid)));
+    const st=x=>x.s==='sub'?['제출','sub']:now-x.t>40000?['연결 끊김','off']:x.s==='away'?['화면 벗어남','aw']:['응시 중','on'];
+    const cnt={}; rows.forEach(x=>{ const k=st(x)[0]; cnt[k]=(cnt[k]||0)+1; });
+    const ago=t=>{ const s=Math.max(0,Math.round((now-t)/1000)); return s<60?s+'초 전':Math.round(s/60)+'분 전'; };
+    box.innerHTML=`<p><b>${rows.length}명</b> ${Object.entries(cnt).map(([k,v])=>`${k} ${v}`).join(' · ')} <span class="hint">(10초마다 새로 고침)</span></p>
+      <table class="livet"><tr><th>학번</th><th>이름</th><th>상태</th><th>진행</th><th>이탈·분할·붙여넣기</th><th>마지막 신호</th></tr>${rows.map(x=>{ const [l,cl]=st(x), g=String(x.g||'').split('/');
+        return `<tr><td>${esc(x.sid)}</td><td>${esc(x.nm)}</td><td class="${cl}">${l}${x.m==='e'?' <small>평가</small>':''}</td><td>${esc(x.q||'')}</td><td>${esc((g[0]||0)+'회('+(g[1]||0)+'초) · '+(g[2]||0)+' · '+(g[3]||0))}</td><td>${ago(x.t)}</td></tr>`; }).join('')}</table>
+      ${card?`<p><button class="btn ghost small" id="lvClr" type="button">이 곡 접속 기록 지우기</button></p>`:''}`;
+    const cl=$('#lvClr'); if(cl) cl.onclick=async()=>{ if(!confirm(card+' 곡의 접속 기록을 모두 지울까요? (제출한 답은 그대로예요)')) return; const q=await liveFetch(card,{a:'clear'}); toast(q&&q.ok?'접속 기록을 지웠어요.':'지우지 못했어요.'); draw(); };
+  };
+  draw(); liveWatch.iv=setInterval(draw,10000);
 }
 /* ---------- 음원 확인 (위키미디어 커먼즈 API, 키 불필요) ---------- */
 const COMMONS_API='https://commons.wikimedia.org/w/api.php';
@@ -3108,7 +3187,7 @@ async function startStudent(app){
   if(P.get('k')){ const r=await fetch('cards/'+encodeURIComponent(P.get('k'))+'.json',{cache:'no-cache'}); if(!r.ok) throw new Error('card'); C=await r.json(); }
   else C=await unpack(P.get('c'));
   /* 해설(정답·풀이): 제출 뒤 마지막 카드에서만 쓴다. h=l이면 선생님이 나중에 공개 */
-  if(C.xk&&P.get('h')!=='l'){ try{ const k=await unseal(C.xk,C.id); XK=k&&k.key?k:null; }catch(e){} }
+  if(C.xk&&P.get('h')!=='l'&&!EXAM){ try{ const k=await unseal(C.xk,C.id); XK=k&&k.key?k:null; }catch(e){} }
   const er=checkCard(C,false); if(er.length) throw new Error(er[0]);
   const fid=P.get('f');
   if(fid){
@@ -3123,7 +3202,8 @@ async function startStudent(app){
   buildSteps();
   renderStudentShell(app);
   if(P.get('test')){ const rb=document.createElement('button'); rb.type='button'; rb.className='btn ghost small'; rb.textContent='🔄 처음부터 하기 (테스트용)'; rb.style.cssText='position:fixed;right:8px;top:calc(var(--plh,0px) + 6px);z-index:9;opacity:.7'; rb.onclick=()=>{ if(!confirm('이 기기에 저장된 진행 상황을 지우고 처음부터 다시 할까요?')) return; save.off=true; lsDel(KEY); location.reload(); }; document.body.appendChild(rb); }
-  if(St.si>0){ replayLog(); guardStart(); timerStart(); }
+  examLock();
+  if(St.si>0){ replayLog(); guardStart(); timerStart(); liveStart(); }
   runStep();
 }
 function save(){ if(save.off) return; lsSet(KEY,St); if(St.a&&St.a.sid) lsSet(HK(St.a.sid),{g:St.g,n:St.hn||1,tf:St.tf||St.t0,sent:!!St.sent}); }
@@ -3137,6 +3217,7 @@ function histJoin(sid){
 }
 /* 글 칸: 평가판은 붙여넣기를 막고, 활동판은 횟수만 센다. 한 번에 긴 글이 들어오면(자동 완성·AI 키보드) 대량 입력으로 센다 */
 function wireTa(ta){
+  if(EXAM){ ['autocomplete','autocorrect','autocapitalize'].forEach(a=>ta.setAttribute(a,'off')); ta.spellcheck=false; }
   ta.addEventListener('paste',e=>{ St.g.ps++; save(); if(EXAM){ e.preventDefault(); toast('평가 중에는 붙여넣기를 할 수 없어요. 직접 써 주세요.'); } });
   let prev=ta.value.length;
   ta.addEventListener('input',e=>{ const n=ta.value.length; if(e.inputType!=='insertFromPaste'&&n-prev>=40){ St.g.ab=(St.g.ab||0)+1; save(); } prev=n; });
@@ -3204,6 +3285,7 @@ async function firstImg(bases){ for(const b of bases) for(const e of ['jpg','png
 /* 우선순위: 표정 영상 → 기본 영상(clara_idle.mp4) → 표정 그림 → 기본 그림(clara.png/webp/jpg) → 임시 그림.
    png가 아닌 그림·영상은 배경이 있는 사진으로 보고 화면을 가득 채워 보여 준다(투명 png는 서 있는 모습). */
 async function setFace(n){
+  if(EXAM) n='normal'; /* 평가판: 기본 표정만 */
   if(n!==setFace.cur){ setFace.cur=n; Voice.exclaim(n); }
   if($('#sprite')) $('#sprite').dataset.face=n;
   const sp=$('#sprite'), s=$('#spr'), v=$('#svid'); if(!sp) return;
@@ -3370,11 +3452,11 @@ function openLog(){
 }
 /* 표정 그림: normal(옅은 미소) / smile(활짝) / point(손가락으로 안내). 없으면 normal로 대신한다 */
 const FACE={id:'smile',listen:'point',s1:'normal',s2:'smile',s3pick:'point',s3why:'normal',s8style:'point',s8:'smile',s9:'smile',done:'smile'};
-function say(html,label,keep){ addMsg('clara',html,{label}); if(keep!==false){ St.log.push({w:'c',h:html,l:label||''}); save(); } }
+function say(html,label,keep){ if(!html) return; addMsg('clara',html,{label}); if(keep!==false){ St.log.push({w:'c',h:html,l:label||''}); save(); } }
 function me(text){ addMsg('me',esc(text)); St.log.push({w:'m',h:esc(text)}); save(); }
 function replayLog(){ VN.instant=true; St.log.forEach(m=>addMsg(m.w==='c'?'clara':'me',m.h,{label:m.l})); VN.instant=false; renderPlayer(); }
 function next(){ const id=STEPS[St.si]; if(id&&St.qs){ St.qt=St.qt||{}; St.qt[id]=Math.round((St.qt[id]||0)+(Date.now()-St.qs)/1000); } St.qs=Date.now(); St.si++; save(); runStep(); }
-function ack(q){ const L=EXAM?ACK:(q?ACK_Q:ACK_A); return L[(St.si+St.seed)%L.length]; }
+function ack(q){ if(EXAM) return ''; const L=EXAM?ACK:(q?ACK_Q:ACK_A); return L[(St.si+St.seed)%L.length]; }
 /* 활동판 맞장구: 학생이 고른 말을 받아서 단계마다 다르게 반응한다. 문제 단계는 어떤 답이든 같은 결의 말. */
 const ACK_H={
  s1:['{a}… 오, 그 촉감이 저한테도 전해지는 것 같아요.','음악을 만져 본다는 게 처음엔 어색한데, \'{a}\'{이}라니 딱 와닿아요.','\'{a}\'… 저도 다시 들으면 그렇게 느껴질 것 같아요.'],
@@ -3385,11 +3467,12 @@ const ACK_H={
  q:['음, 그렇게 들었군요. 적어 둘게요.','고민하면서 골라 준 게 느껴져요.','귀 기울여 들은 게 느껴져요.','그렇게 들렸군요. 기억해 둘게요.','차분하게 잘 듣고 있어요.']
 };
 function ackFor(kind,ans,per){
-  if(EXAM) return ack(kind==='q');
+  if(EXAM) return ''; /* 평가판: 학생의 선택에 반응하지 않는다 */
   if(per&&kind!=='q'&&kind!=='s3why'&&kind!=='s8'){ const ms=Object.keys(per), vs=ms.map(m=>per[m]);
     if(vs.every(v=>v===vs[0])) return `${ms.join('·')} 모두 '${esc(vs[0])}'… 흐름이 이어지게 들렸나 봐요.`;
     return `${ms.map(m=>`${m}은 '${esc(per[m])}'`).join(', ')}… 부분마다 다르게 느낀 게 재미있어요.`; }
-  const L=ACK_H[kind]||ACK_A; St.ackN=(St.ackN||0)+1;
+  const cr=(C.feel&&C.feel.react&&C.feel.react[kind])||[];
+  const L=(ACK_H[kind]||ACK_A).concat(cr); St.ackN=(St.ackN||0)+1;
   const a=esc(String(ans||'').length>24?String(ans).slice(0,22)+'…':String(ans||''));
   const last=String(ans||'').trim().slice(-1), c=last.charCodeAt(0), bat=c>=0xAC00&&c<=0xD7A3&&(c-0xAC00)%28>0;
   return L[(St.seed+St.ackN)%L.length].replace(/\{a\}/g,a).replace(/\{이\}/g,bat?'이':'');
@@ -3471,7 +3554,7 @@ function runStep(){
       if(!/^\d{3,10}$/.test(sid)){ toast('학번을 숫자로 입력해 주세요.'); return; }
       if(!snm||!meaningful(snm)){ toast('이름을 입력해 주세요.'); return; }
       St.a.sid=sid; St.a.nm=snm; St.t0=Date.now(); histJoin(sid); me(`${sid} ${snm}`);
-      guardStart(); timerStart(); next(); sendForm(true); /* 시작 기록: 제출하지 않고 나가도 '시작했으나 미제출'이 남는다 */
+      guardStart(); timerStart(); liveStart(); next(); sendForm(true); /* 시작 기록: 제출하지 않고 나가도 '시작했으나 미제출'이 남는다 */
     };
     return;
   }
@@ -3493,15 +3576,15 @@ function runStep(){
   if(id==='s1'){
     const perHint=C.sections.length>1?`<br><small>${C.sections.map(s=>s.m).join('·')} 부분마다 하나씩 골라 주세요. 위의 단추로 부분을 바꿀 수 있어요.</small>`:'';
     Q(T('이 음악을 손으로 만질 수 있다면, 온도와 느낌이 어떨까요? 보기에서 고르거나 직접 써도 돼요.','이 음악을 손으로 만질 수 있다면, 온도와 느낌이 어떨까요? 떠오르는 대로 골라도, 직접 써도 좋아요.')+perHint,'Step 1');
-    askChoice({per:C.sections.map(s=>s.m),opts:S1_OPTS,more:S1_MORE,free:true,easy:T('쉽게 물어볼게요. 이 음악이 하나의 물건이라면 차가울까요, 따뜻할까요? 만졌을 때 부드러울까요, 거칠까요?','이렇게 생각해 보세요. 이 음악이 하나의 물건이라면 차가울까요, 따뜻할까요? 만졌을 때 부드러울까요, 거칠까요?'),
-      onDone:(t,mt)=>{ St.a.s1=t; if(mt&&mt.per) St.a.s1m=mt.per; me(t); say(ackFor('s1',t,mt&&mt.per)); next(); }});
+    askChoice(Object.assign({per:C.sections.map(s=>s.m),free:true},feelOpts('s1',S1_OPTS,S1_MORE),{easy:T('쉽게 물어볼게요. 이 음악이 하나의 물건이라면 차가울까요, 따뜻할까요? 만졌을 때 부드러울까요, 거칠까요?','이렇게 생각해 보세요. 이 음악이 하나의 물건이라면 차가울까요, 따뜻할까요? 만졌을 때 부드러울까요, 거칠까요?'),
+      onDone:(t,mt)=>{ St.a.s1=t; if(mt&&mt.per) St.a.s1m=mt.per; me(t); say(ackFor('s1',t,mt&&mt.per)); next(); }}));
     return;
   }
   if(id==='s2'){
     const perHint=C.sections.length>1?`<br><small>${C.sections.map(s=>s.m).join('·')} 부분마다 하나씩 골라 주세요.</small>`:'';
     Q(T('이 음악의 느낌을 한 단어로 정한다면 무엇일까요? 보기에서 고르거나 직접 써도 돼요.','이 음악의 느낌을 한 단어로 정한다면 무엇일까요? 편하게 골라 주세요.')+perHint,'Step 2');
-    askChoice({per:C.sections.map(s=>s.m),opts:S2_OPTS,more:S2_MORE,free:true,easy:T('쉽게 물어볼게요. 이 음악을 들을 때 어떤 기분이 드나요? 그 기분을 한 단어로 말해 보세요.','이렇게 생각해 보세요. 이 음악을 들을 때 어떤 기분이 드나요? 그 기분을 한 단어로 말해 보세요.'),
-      onDone:(t,mt)=>{ St.a.s2=t; if(mt&&mt.per) St.a.s2m=mt.per; me(t); say(ackFor('s2',t,mt&&mt.per)); next(); }});
+    askChoice(Object.assign({per:C.sections.map(s=>s.m),free:true},feelOpts('s2',S2_OPTS,S2_MORE),{easy:T('쉽게 물어볼게요. 이 음악을 들을 때 어떤 기분이 드나요? 그 기분을 한 단어로 말해 보세요.','이렇게 생각해 보세요. 이 음악을 들을 때 어떤 기분이 드나요? 그 기분을 한 단어로 말해 보세요.'),
+      onDone:(t,mt)=>{ St.a.s2=t; if(mt&&mt.per) St.a.s2m=mt.per; me(t); say(ackFor('s2',t,mt&&mt.per)); next(); }}));
     return;
   }
   if(id==='s3pick'){
@@ -3736,8 +3819,21 @@ function guardChip(){
   c.textContent=`이탈 ${g.lv}회 · 분할 ${g.sp}회 기록됨`;
 }
 function guardWarn(msg){ toast(msg); }
-function guardAway(){ if(!Guard.on||Guard.away) return; Guard.away=true; Guard.at=Date.now(); St.g.lv++; save(); guardChip(); guardWarn(T('화면을 벗어났어요. 이탈 기록이 선생님께 전달돼요.','활동 중에는 다른 걸 하면 안 돼요. 🙂')); }
-function guardBack(){ if(!Guard.away) return; Guard.away=false; St.g.lf+=Math.round((Date.now()-Guard.at)/1000); save(); guardChip(); }
+function guardAway(){ if(!Guard.on||Guard.away) return; Guard.away=true; Guard.at=Date.now(); St.g.lv++; save(); guardChip(); liveBeat('away'); if(EXAM){ try{ stopAll(); }catch(e){} } guardWarn(T('화면을 벗어났어요. 이탈 기록이 선생님께 전달돼요.','활동 중에는 다른 걸 하면 안 돼요. 🙂')); }
+function guardBack(){ if(!Guard.away) return; Guard.away=false; St.g.lf+=Math.round((Date.now()-Guard.at)/1000); save(); guardChip(); liveBeat('on'); if(EXAM) guardBlock(); }
+/* 평가판: 돌아오면 확인을 눌러야 이어서 할 수 있다(기록은 이미 남음) */
+function guardBlock(){
+  if($('#gblock')) { $('#gblock .n').textContent=St.g.lv; return; }
+  const o=document.createElement('div'); o.id='gblock';
+  o.innerHTML=`<div class="in"><h2>화면을 벗어났습니다</h2><p>평가 중 화면 이탈 <b class="n">${St.g.lv}</b>회가 기록되었습니다.<br>기록은 선생님께 전달됩니다.</p><p class="center"><button class="btn" type="button">확인하고 계속하기</button></p></div>`;
+  document.body.appendChild(o); o.querySelector('button').onclick=()=>o.remove();
+}
+/* 평가판: 복사·잘라내기·오른쪽 클릭·끌어다 놓기를 막고, 글 칸의 자동 완성·맞춤법 제안을 끈다 */
+function examLock(){
+  if(!EXAM||examLock.on) return; examLock.on=1; document.body.classList.add('exam');
+  ['copy','cut','contextmenu','dragstart','drop'].forEach(ev=>document.addEventListener(ev,e=>{ e.preventDefault(); },true));
+  document.addEventListener('selectstart',e=>{ const t=e.target; if(!(t&&t.closest&&t.closest('textarea,input'))) e.preventDefault(); },true);
+}
 function typingNow(){ const a=document.activeElement||{}; return a.tagName==='TEXTAREA'||a.tagName==='INPUT'; }
 function guardSize(){
   if(!Guard.on) return;
@@ -3763,6 +3859,17 @@ function guardStart(){
 }
 function guardStop(){ guardBack(); Guard.on=false; }
 
+/* ---------- 실시간 접속 신호 (개인 페이지에서 만든 링크: lv=앱스스크립트 배포 ID) ---------- */
+const LIVE_ID=(P.get('lv')||'').replace(/[^A-Za-z0-9_-]/g,'');
+const Live={iv:0};
+function liveBeat(state){
+  if(!LIVE_ID||!St||!St.a||!St.a.sid) return;
+  const q=new URLSearchParams({a:'hb',card:C.id,sid:St.a.sid,nm:St.a.nm||'',s:state||(St.sent?'sub':document.hidden?'away':'on'),q:Math.min(St.si,STEPS.length-1)+'/'+(STEPS.length-1),g:[St.g.lv||0,St.g.lf||0,St.g.sp||0,St.g.ps||0].join('/'),m:EXAM?'e':'a'});
+  try{ fetch('https://script.google.com/macros/s/'+LIVE_ID+'/exec?'+q,{mode:'no-cors',credentials:'omit',keepalive:true}).catch(()=>{}); }catch(e){}
+}
+function liveStart(){ if(!LIVE_ID||Live.iv||St.sent) return; liveBeat(); Live.iv=setInterval(()=>liveBeat(),12000); }
+function liveStop(){ clearInterval(Live.iv); Live.iv=0; }
+
 /* ---------- 제한 시간 ---------- */
 const Timer={iv:null,w5:false,w1:false};
 function timerStart(){
@@ -3787,7 +3894,7 @@ async function finish(auto){
   St.a.t1=Date.now(); St.auto=!!auto; save();
   dock('<p class="center hint">제출하는 중…</p>');
   const ok=await sendForm();
-  St.sent=ok; save();
+  St.sent=ok; save(); liveBeat('sub'); liveStop();
   showFinal();
 }
 function payload(){
@@ -3908,6 +4015,10 @@ const CARD_PROMPT=`너는 중·고등학교 음악 감상 활동 앱 '클라라'
 5. ex에 정답 해설을 1~2문장씩 적는다. 키는 "4", "5-1.㉠"처럼 질문 번호와 구간.
 6. about에 중학생이 읽을 곡 이야기를 2~3문장으로 적는다(언제, 누가, 왜 만들었는지, 재미있는 뒷이야기). 문항의 정답(빠르기·셈여림·박자·악기 등)은 쓰지 않는다.
 7. relisten에 활동을 마친 학생이 '다시 들어 볼 곳'을 2~3개 적는다. m은 구간, t는 그 구간 시작부터 센 초, tip은 무엇에 귀 기울일지 한 문장. 정답을 말하지 말고 들을 거리만 짚는다(좋은 예: "낮은 소리가 어떻게 움직이는지 따라가 보세요." 나쁜 예: "여기서 점점 세져요."). 시각이 확실하지 않으면 t는 0으로 한다.
+8. feel에 이 곡에 어울리는 '느낌 어휘'와 맞장구를 적는다. 객관적인 소리 질문(편성·빠르기·셈여림·박자·분위기·진행 방식 등)의 보기는 앱에 고정되어 있으니 절대 바꾸거나 꾸미지 않는다. 느낌을 묻는 단계에서만 변주한다.
+   - s1: 촉감 표현 6~8개('○○처럼 ~하고 ~하다', 22자 이내). 이 곡의 결에 맞는 낯선 비유를 쓰되, 서로 반대되는 느낌(차가움·따뜻함, 가벼움·무거움, 매끈함·거침)이 고루 섞이게 해 학생을 한쪽으로 몰지 않는다.
+   - s2: 느낌 낱말 6~8개(한 낱말, 8자 이내). 밝은 쪽·어두운 쪽·차분한 쪽·힘찬 쪽이 고루 섞이게 한다.
+   - react: 학생이 느낌을 고른 뒤 클라라가 할 맞장구. s1·s2·s3why·s8·color마다 2~3문장. {a} 자리에 학생이 고른 말이 들어간다(s3why·s8은 {a} 없이). 이 곡과 이어지는 짧고 다정한 말로 쓰고, 정답·소리 특징(빠르다, 세다 등)이나 '맞아요' 같은 판정은 쓰지 않는다.
 
 [고정 보기]
 ${keyOptsText()}
@@ -3920,6 +4031,7 @@ ${keyOptsText()}
  "key":{"4":1,"4-2":{"㉠":1,"㉡":1},"5-1":{"㉠":1,"㉡":3},"5-3":{"㉠":1,"㉡":1},"5-2":{"㉠":1,"㉡":6},"6-1":{"㉠":2,"㉡":2},"7":{"㉠":1,"㉡":2},"7-1":1},
  "about":"",
  "relisten":[{"m":"㉠","t":0,"tip":""}],
+ "feel":{"s1":["","",""],"s2":["","",""],"react":{"s1":["'{a}'… "],"s2":[""],"s3why":[""],"s8":[""],"color":[""]}},
  "ex":{"4":"","5-1.㉠":""},
  "skip":[]}`;
 })();
