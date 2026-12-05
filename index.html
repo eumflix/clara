@@ -64,6 +64,7 @@ ol.steps{padding-left:1.3em}ol.steps li{margin:.6em 0}
 .hb{display:flex;flex-direction:column;align-items:center;gap:4px;border:1px solid var(--line);background:var(--card);border-radius:14px;padding:16px 8px;font:inherit;font-weight:700;color:var(--ink);cursor:pointer}
 .hb span{font-size:1.6rem}.hb:hover{border-color:var(--acc);background:var(--acc2)}
 .songin{font-size:1.25rem;font-weight:700;border:2px solid var(--acc)}.mkopts{display:flex;flex-wrap:wrap;gap:8px 18px;align-items:center;margin:10px 0 0}.mkopts select{width:auto}
+.start{display:grid;gap:12px}.bigpick{display:grid;justify-items:center;gap:4px;border:2px solid var(--line);background:var(--card);border-radius:16px;padding:22px 14px;font:inherit;color:var(--ink);cursor:pointer}.bigpick span{font-size:2rem}.bigpick b{font-size:1.2rem}.bigpick small{color:var(--mute)}.bigpick:hover{border-color:var(--acc);background:var(--acc2)}#exBox:not([hidden]){display:grid;gap:8px}.exitem{text-align:left}
 .backbar{margin:8px 0}ul.stat{padding-left:1.1em}ul.stat li{margin:.3em 0}
 .pulse{animation:pulse 1s ease-in-out 4}@keyframes pulse{50%{transform:scale(1.06);box-shadow:0 0 0 6px var(--acc2)}}
 .arow{border-top:1px solid var(--line);padding:8px 0}.arow input.sec-n{width:5.5em;display:inline-block;padding:6px}
@@ -2797,30 +2798,27 @@ function renderSetup(app){
   app.innerHTML=`
   <header class="top"><h1>🎹 음악감상멘토 클라라 <small>음악의 느낌을 천천히 함께 따라가봐요.</small></h1></header>
   <div class="view" id="v-card">
-    <section class="card mk">
-      <h2>클라라 카드 만들기</h2>
-      <p class="hint">곡명을 넣으면 선생님의 Claude가 감상 활동 카드를 만들어요. (클로드 로그인 필수)</p>
-      <span hidden><input type="radio" name="cm" value="paste" ${cm0==='paste'?'checked':''}><input type="radio" name="cm" value="lib" ${cm0==='lib'?'checked':''}></span>
-      <label class="lbl" for="song">감상곡</label>
-      <input id="song" type="text" class="songin" placeholder="예: 비발디 사계 중 봄 1악장" autocomplete="off" value="${esc(saved.song||'')}">
-      <div class="mkopts"><label>들려줄 방식 <select id="mkMode"><option value="auto">Claude가 알아서</option><option value="one">한 부분만 (구간 1개)</option><option value="two">대비되는 두 부분 비교 (㉠·㉡)</option><option value="three">세 부분 비교 (㉠·㉡·㉢)</option></select></label>
-      <label><input type="checkbox" id="mkBlind" ${saved.blind===false?'':'checked'}> 활동 중에는 곡명 가리기</label></div>
-      <label class="lbl" for="mkExtra">더 바라는 점 <span class="hint">(선택)</span></label>
-      <input id="mkExtra" type="text" placeholder="예: 1악장 처음과 폭풍 부분을 비교하고 싶어요" autocomplete="off" value="${esc(saved.extra||'')}">
-      <p class="row" style="margin-top:12px"><button class="btn big" id="mkGo" type="button">카드 만들기</button><button class="btn ghost" id="exBtn" type="button">예시 곡카드 고르기</button></p>
-      <div id="exBox" ${cm0==='lib'?'':'hidden'}><label class="lbl" for="lib">예시 곡카드</label><select id="lib">${LIBRARY.map(l=>`<option value="${l.k}">${esc(l.name)}</option>`).join('')}</select></div>
-      <p class="hint">[카드 만들기]를 누르면 이 탭에서 Claude가 카드를 만들어요. 다 되면 [카드 보내고 클라라로 돌아가기]를 누르세요. 돌아왔는데 카드가 안 들어갔으면 <button class="link" id="pasteC" type="button">📋 카드 붙여넣기</button></p>
-      <details><summary class="hint">카드를 직접 붙여넣기</summary>
-      <textarea id="cardIn" rows="5" placeholder='{"v":1,"id":"...", ...}'>${esc(saved.card||'')}</textarea>
-      <p><button class="btn ghost small" id="cpPrompt" type="button">카드 만들기 요청문 복사 (아무 AI에게 붙여넣기)</button></p></details>
+    <section class="card start">
+      <button class="bigpick" id="mkGo" type="button"><span>🎼</span><b>새로 감상할 곡 정하기</b><small>Claude가 곡 카드를 만들어요 (클로드 로그인 필수)</small></button>
+      <button class="bigpick" id="exBtn" type="button"><span>📚</span><b>예시 음악 카드 선택하기</b><small>미리 만들어 둔 카드로 바로 시작해요</small></button>
+      <div id="exBox" hidden>${LIBRARY.map(l=>`<button class="btn ghost exitem" type="button" data-lib="${l.k}">${esc(l.name.replace(/^예시:\s*/,''))}</button>`).join('')}</div>
+      <span hidden><input type="radio" name="cm" value="paste" ${cm0==='paste'?'checked':''}><input type="radio" name="cm" value="lib" ${cm0==='lib'?'checked':''}><select id="lib">${LIBRARY.map(l=>`<option value="${l.k}">${esc(l.name)}</option>`).join('')}</select></span>
+      <p id="contLine" class="center" hidden></p>
+      <details class="small"><summary class="hint">카드가 안 들어왔을 때 · 직접 붙여넣기</summary>
+      <p class="hint">카드 만들기에서 돌아왔는데 카드가 안 들어갔으면 <button class="link" id="pasteC" type="button">📋 카드 붙여넣기</button>를 누르세요. 다른 AI로 만든 카드는 아래 칸에 붙여 넣으세요.</p>
+      <textarea id="cardIn" rows="4" placeholder='{"v":1,"id":"...", ...}'>${esc(saved.card||'')}</textarea>
+      <p class="row"><button class="btn ghost small" id="pasteGo" type="button">이 카드로 확인하기</button><button class="btn ghost small" id="cpPrompt" type="button">카드 만들기 요청문 복사 (아무 AI에게 붙여넣기)</button></p></details>
       <p id="cMsg" class="hint"></p>
     </section>
+    <p class="center"><button class="btn ghost small" id="resetSetup" type="button">🔄 처음부터 하기 (입력 지우기)</button></p>
+  </div>
+  <div class="view" id="v-chk" hidden>
+    <p class="backbar"><button class="btn ghost small" type="button" data-go="card">← 처음으로</button></p>
     <section class="card" id="chkSec">
       <p class="row" style="justify-content:space-between"><b>음원 확인</b><button class="btn ghost small" id="chkA" type="button">다시 확인</button></p>
-      <p id="cName"></p><div id="chkMsg" class="hint">카드를 넣으면 바로 음원이 재생되는지 확인해요.</div><div id="chkWarn"></div><div id="audioChk"></div>
+      <p id="cName"></p><div id="chkMsg" class="hint">음원이 재생되는지 확인하는 중…</div><div id="chkWarn"></div><div id="audioChk"></div>
     </section>
-    <p class="center"><button class="btn big" id="toHub" type="button" disabled>이 카드로 다음 →</button></p>
-    <p class="center"><button class="btn ghost small" id="resetSetup" type="button">🔄 처음부터 하기 (입력 지우기)</button></p>
+    <p class="center"><button class="btn big" id="toHub" type="button" disabled>다음 →</button></p>
   </div>
   <div class="view" id="v-hub" hidden>
     <nav class="hubnav">${NAV.map(([k,i,t])=>`<button class="hb" type="button" data-go="${k}"><span>${i}</span>${t}</button>`).join('')}</nav>
@@ -2868,18 +2866,18 @@ function renderSetup(app){
   const cm=()=>(document.querySelector('input[name=cm]:checked')||{}).value||'paste';
   const hs=s=>{ let h=5381; for(let i=0;i<s.length;i++) h=((h*33)^s.charCodeAt(i))>>>0; return h.toString(36); };
   const sig=()=>cm()==='lib'?'lib:'+$('#lib').value:'c:'+hs($('#cardIn').value.replace(/\s+/g,''));
-  const persist=()=>lsSet('clara-setup',{song:$('#song').value.trim(),mode:$('#mkMode').value,blind:$('#mkBlind').checked,extra:$('#mkExtra').value.trim(),f:$('#fUrl').value.trim(),cm:cm(),card:$('#cardIn').value,t:parseInt($('#tmin').value,10)||0,xmode:$('#xmode').value,ok:st.ok,warn:st.warn});
+  const persist=()=>lsSet('clara-setup',{f:$('#fUrl').value.trim(),cm:cm(),card:$('#cardIn').value,t:parseInt($('#tmin').value,10)||0,xmode:$('#xmode').value,ok:st.ok,warn:st.warn});
   const cardName=()=>{ if(cm()==='lib') return ((LIBRARY.find(l=>l.k===$('#lib').value)||{}).name||'').replace(/^예시:\s*/,'');
     const c=readCardBox(); if(!c) return ''; const i=c.info||{}; return [i.composer,i.piece].filter(Boolean).join(' · ')||c.id||''; };
   const cardId=()=>cm()==='lib'?$('#lib').value:((readCardBox()||{}).id||'');
   const base=location.href.split(/[?#]/)[0];
 
   /* ---------- 화면 이동 (같은 탭) ---------- */
-  const VIEWS=['card','hub','link-a','link-e','x','form'].concat(ME?['live']:[]);
+  const VIEWS=['card','chk','hub','link-a','link-e','x','form'].concat(ME?['live']:[]);
   const routeOf=()=>{ const m=location.hash.match(/^#\/([\w-]+)/); return m?m[1]:'card'; };
   const show=v=>{
     if(!VIEWS.includes(v)) v='card';
-    if(!['card','form','live'].includes(v)&&!st.ok){ v='card'; history.replaceState(null,'','#/card'); }
+    if(!['card','chk','form','live'].includes(v)&&!st.ok){ v='card'; history.replaceState(null,'','#/card'); }
     document.querySelectorAll('#app .view').forEach(d=>d.hidden=true);
     $('#'+(v.startsWith('link-')?'v-link':'v-'+v)).hidden=false;
     if(v!=='live'&&liveWatch.iv){ clearInterval(liveWatch.iv); liveWatch.iv=0; if($('#lvStop')) $('#lvStop').hidden=true; }
@@ -2897,7 +2895,9 @@ function renderSetup(app){
   const setReady=on=>{ $('#toHub').disabled=!on; };
   const doneCheck=(c,warn)=>{ st.ok=sig(); st.warn=(warn||[]).slice(); persist();
     $('#chkMsg').innerHTML='<span class="ok">✓ 모든 부분의 음원이 재생되는 것을 확인했어요.</span>';
-    $('#chkWarn').innerHTML=st.warn.map(w=>`<p class="err">⚠ ${esc(w)}</p>`).join(''); setReady(true); };
+    $('#chkWarn').innerHTML=st.warn.map(w=>`<p class="err">⚠ ${esc(w)}</p>`).join(''); setReady(true);
+    /* 알릴 것이 없으면 잠깐 보여 준 뒤 허브로 넘어간다. 알릴 것(녹음 교체·MIDI·구간 조정)이 있으면 읽고 [다음 →]을 누르게 둔다 */
+    if(!st.warn.length){ $('#chkMsg').innerHTML+=' <span class="hint">곧 다음 화면으로 넘어가요…</span>'; const k=st.ok; setTimeout(()=>{ if(!$('#v-chk').hidden&&st.ok===k&&sig()===k){ history.replaceState(null,'','#/hub'); show('hub'); } },1800); } };
   const checkNow=async()=>{
     const n=checkNow.n=(checkNow.n||0)+1, msg=$('#chkMsg'), say=m=>{ if(n===checkNow.n) msg.textContent=m; };
     setReady(false); $('#chkWarn').innerHTML=''; $('#cName').innerHTML=cardName()?'<b>'+esc(cardName())+'</b>':'';
@@ -2920,15 +2920,15 @@ function renderSetup(app){
     if(chk.bad.length){ msg.innerHTML=`<span class="err">${esc(chk.bad.join('·'))} 부분에서 재생되는 녹음을 찾지 못했어요. 아래에서 다른 녹음을 고르거나 구글 드라이브 녹음을 넣은 뒤 [다시 확인]을 눌러 주세요.</span>`; audioCheck(); return; }
     doneCheck(chk.c,chk.c._warn); audioCheck();
   };
-  const receiveCard=c=>{ $('#cardIn').value=JSON.stringify(c,null,1); document.querySelector('input[name=cm][value=paste]').checked=true; $('#exBox').hidden=true; lsDel('clara-wait'); st.ok=''; persist();
-    history.replaceState(null,'','#/card'); show('card'); toast('카드를 받았어요. 음원을 확인할게요.'); checkNow(); };
+  const receiveCard=c=>{ $('#cardIn').value=JSON.stringify(c,null,1); document.querySelector('input[name=cm][value=paste]').checked=true; lsDel('clara-wait'); st.ok=''; persist();
+    history.replaceState(null,'','#/chk'); show('chk'); toast('카드를 받았어요. 음원을 확인할게요.'); checkNow(); };
   $('#chkA').onclick=checkNow;
   $('#toHub').onclick=async()=>{ if(sig()!==st.ok){ await checkNow(); if(sig()!==st.ok) return; } go('hub'); };
   $('#resetSetup').onclick=()=>{ if(!confirm('입력한 폼 주소·카드·설정을 모두 지우고 처음부터 할까요?')) return; lsDel('clara-setup'); lsDel('clara-wait'); location.href=location.pathname; };
   $('#cpPrompt').onclick=()=>copyText(CARD_PROMPT,'요청문을 복사했어요. Claude에게 붙여넣고 곡명을 적어 보내세요.');
   document.querySelectorAll('input[name=cm]').forEach(r=>r.addEventListener('change',()=>{ persist(); checkNow(); }));
   $('#lib').addEventListener('change',()=>{ if(cm()==='lib'){ persist(); checkNow(); } });
-  $('#cardIn').addEventListener('input',()=>{ persist(); clearTimeout(checkNow.t); checkNow.t=setTimeout(()=>{ if(cm()==='paste'&&sig()!==st.ok) checkNow(); },1500); });
+  $('#cardIn').addEventListener('input',persist);
 
   /* 카드 받기: ① 같은 탭으로 돌아올 때 #card= ② 클립보드(PC는 허용 후 자동, 아이폰은 한 번 탭) ③ 다른 탭에서 열렸으면 이 탭으로 넘김 */
   const hm=location.hash.match(/^#card=([A-Za-z0-9_-]+)/);
@@ -2941,16 +2941,11 @@ function renderSetup(app){
   const tryClip=async quiet=>{ try{ const t=await navigator.clipboard.readText(); if(quiet&&t===lastClip) return; const c=await cardFromText(t); lastClip=t; $('#pasteC')&&$('#pasteC').classList.remove('pulse'); receiveCard(c); }
     catch(e){ if(!quiet){ if(e&&e.name==='NotAllowedError'){ $('#cardIn').closest('details').open=true; $('#cardIn').focus(); toast('아래 칸을 누르고 붙여넣기 해 주세요.'); } else toast('복사한 내용이 카드가 아니에요. 카드 만들기 화면에서 [카드 보내고 클라라로 돌아가기]를 눌러 주세요.'); } } };
   if($('#pasteC')) $('#pasteC').onclick=()=>tryClip(false);
-  /* 카드 만들기: 입력한 곡명·방식을 주소(#q…)에 실어 같은 탭에서 Claude 카드 만들기로 갔다가, 카드를 들고 이 화면으로 돌아온다 */
-  if(saved.mode) $('#mkMode').value=saved.mode;
-  ['song','mkExtra'].forEach(i=>$('#'+i).addEventListener('input',persist)); ['mkMode','mkBlind'].forEach(i=>$('#'+i).addEventListener('change',persist));
-  const hexOf=t=>[...new TextEncoder().encode(t)].map(b=>b.toString(16).padStart(2,'0')).join('');
-  $('#mkGo').onclick=()=>{ const song=$('#song').value.trim(); if(!song){ toast('곡명을 입력해 주세요.'); $('#song').focus(); return; }
-    persist(); lsSet('clara-wait',{t:Date.now(),back:base});
-    const q=JSON.stringify({s:song,m:$('#mkMode').value,b:$('#mkBlind').checked?1:0,x:$('#mkExtra').value.trim()});
-    location.href=CARD_MAKER_URL+'#q'+hexOf(q); };
-  $('#song').addEventListener('keydown',e=>{ if(e.key==='Enter'&&!e.isComposing) $('#mkGo').click(); });
-  $('#exBtn').onclick=()=>{ const on=$('#exBox').hidden; $('#exBox').hidden=!on; document.querySelector(`input[name=cm][value=${on?'lib':'paste'}]`).checked=true; persist(); checkNow(); if(on) $('#lib').focus(); };
+  /* 새 곡: 같은 탭에서 Claude 카드 만들기로 갔다가 카드를 들고 돌아온다(#card=) */
+  $('#mkGo').onclick=()=>{ document.querySelector('input[name=cm][value=paste]').checked=true; persist(); lsSet('clara-wait',{t:Date.now(),back:base}); location.href=CARD_MAKER_URL; };
+  $('#exBtn').onclick=()=>{ $('#exBox').hidden=!$('#exBox').hidden; };
+  $('#exBox').addEventListener('click',e=>{ const b=e.target.closest('[data-lib]'); if(!b) return; $('#lib').value=b.dataset.lib; document.querySelector('input[name=cm][value=lib]').checked=true; persist(); go('chk'); checkNow(); });
+  $('#pasteGo').onclick=()=>{ if(!readCardBox()){ toast('카드를 읽을 수 없어요. { 부터 } 까지 붙여 넣어 주세요.'); return; } document.querySelector('input[name=cm][value=paste]').checked=true; st.ok=''; persist(); go('chk'); checkNow(); };
   window.onmessage=e=>{ const d=e.data; if(!d||d.t!=='clara-card'||typeof d.h!=='string'||!$('#cardIn')) return;
     unpack(d.h).then(c=>{ try{ e.source&&e.source.postMessage({t:'clara-ack'},e.origin||'*'); }catch(x){} receiveCard(c); window.focus(); }).catch(()=>{}); };
   const backHere=async()=>{ if(document.hidden||!waiting()||!$('#pasteC')||$('#v-card').hidden) return;
@@ -3065,17 +3060,19 @@ function renderSetup(app){
 
   /* ---------- 시작 ---------- */
   if(hm){
-    history.replaceState(null,'','#/card'); show('card');
+    history.replaceState(null,'','#/chk'); show('chk');
     const own=()=>unpack(hm[1]).then(receiveCard).catch(()=>toast('카드를 읽지 못했어요.'));
     if(bc&&!waiting()){ let acked=false; bc.onmessage=e=>{ if(e.data&&e.data.t==='ack') acked=true; }; bc.postMessage({t:'card',h:hm[1]});
       setTimeout(()=>{ if(acked){ app.innerHTML='<section class="card"><h2>카드를 보냈어요</h2><p>이미 열려 있는 <b>클라라 설정 탭</b>으로 카드를 넘겼어요. 이 탭은 닫고 그 탭으로 돌아가세요.</p></section>'; try{ window.close(); }catch(e){} } else own(); },600); }
     else own();
     return;
   }
-  show(routeOf());
+  const r0=routeOf(); show(r0);
   $('#cName').innerHTML=cardName()?'<b>'+esc(cardName())+'</b>':'';
-  if(st.ok&&sig()===st.ok){ $('#chkMsg').innerHTML='<span class="ok">✓ 음원을 확인한 카드예요.</span>'; $('#chkWarn').innerHTML=st.warn.map(w=>`<p class="err">⚠ ${esc(w)}</p>`).join(''); setReady(true); }
-  else if(cm()==='lib'||readCardBox()) checkNow();
+  const okNow=st.ok&&sig()===st.ok;
+  if(okNow){ $('#contLine').hidden=false; $('#contLine').innerHTML=`<button class="link" type="button" data-go="hub">지금 카드로 계속하기: ${esc(cardName())} →</button>`;
+    $('#chkMsg').innerHTML='<span class="ok">✓ 음원을 확인한 카드예요.</span>'; $('#chkWarn').innerHTML=st.warn.map(w=>`<p class="err">⚠ ${esc(w)}</p>`).join(''); setReady(true); }
+  else if(r0==='chk'&&(cm()==='lib'||readCardBox())) checkNow();
 }
 function liveCards(){ const sel=$('#lvCard'); if(!sel) return; const cs=meCfg().cards||[]; const cur=sel.value;
   sel.innerHTML='<option value="">모든 곡</option>'+cs.map(c=>`<option value="${esc(c)}">${esc(c)}</option>`).join(''); if(cur) sel.value=cur; }
