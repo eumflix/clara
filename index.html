@@ -65,6 +65,7 @@ ol.steps{padding-left:1.3em}ol.steps li{margin:.6em 0}
 .hb span{font-size:1.6rem}.hb:hover{border-color:var(--acc);background:var(--acc2)}
 .songin{font-size:1.25rem;font-weight:700;border:2px solid var(--acc)}.mkopts{display:flex;flex-wrap:wrap;gap:8px 18px;align-items:center;margin:10px 0 0}.mkopts select{width:auto}
 .start{display:grid;gap:12px}.bigpick{display:grid;justify-items:center;gap:4px;border:2px solid var(--line);background:var(--card);border-radius:16px;padding:22px 14px;font:inherit;color:var(--ink);cursor:pointer}.bigpick span{font-size:2rem}.bigpick b{font-size:1.2rem}.bigpick small{color:var(--mute)}.bigpick:hover{border-color:var(--acc);background:var(--acc2)}#exBox:not([hidden]){display:grid;gap:8px}.exitem{text-align:left}
+.chkmsg{margin-top:10px;padding:10px 12px;border-radius:10px;background:var(--acc2)}
 .backbar{margin:8px 0}ul.stat{padding-left:1.1em}ul.stat li{margin:.3em 0}
 .pulse{animation:pulse 1s ease-in-out 4}@keyframes pulse{50%{transform:scale(1.06);box-shadow:0 0 0 6px var(--acc2)}}
 .arow{border-top:1px solid var(--line);padding:8px 0}.arow input.sec-n{width:5.5em;display:inline-block;padding:6px}
@@ -2815,8 +2816,8 @@ function renderSetup(app){
   <div class="view" id="v-chk" hidden>
     <p class="backbar"><button class="btn ghost small" type="button" data-go="card">← 처음으로</button></p>
     <section class="card" id="chkSec">
-      <p class="row" style="justify-content:space-between"><b>음원 확인</b><button class="btn ghost small" id="chkA" type="button">다시 확인</button></p>
-      <p id="cName"></p><div id="chkMsg" class="hint">음원이 재생되는지 확인하는 중…</div><div id="chkWarn"></div><div id="audioChk"></div>
+      <h2>음원 확인</h2>
+      <p id="cName"></p><div id="audioChk"></div><div id="chkWarn"></div><div id="chkMsg" class="hint chkmsg">음원이 재생되는지 확인하는 중…</div>
     </section>
     <p class="center"><button class="btn big" id="toHub" type="button" disabled>다음 →</button></p>
   </div>
@@ -2897,7 +2898,7 @@ function renderSetup(app){
     $('#chkMsg').innerHTML='<span class="ok">✓ 모든 부분의 음원이 재생되는 것을 확인했어요.</span>';
     $('#chkWarn').innerHTML=st.warn.map(w=>`<p class="err">⚠ ${esc(w)}</p>`).join(''); setReady(true);
     /* 알릴 것이 없으면 잠깐 보여 준 뒤 허브로 넘어간다. 알릴 것(녹음 교체·MIDI·구간 조정)이 있으면 읽고 [다음 →]을 누르게 둔다 */
-    if(!st.warn.length){ $('#chkMsg').innerHTML+=' <span class="hint">곧 다음 화면으로 넘어가요…</span>'; const k=st.ok; setTimeout(()=>{ if(!$('#v-chk').hidden&&st.ok===k&&sig()===k){ history.replaceState(null,'','#/hub'); show('hub'); } },1800); } };
+    if(!st.warn.length&&!touched){ $('#chkMsg').innerHTML+=' <span class="hint">곧 다음 화면으로 넘어가요…</span>'; const k=st.ok; setTimeout(()=>{ if(!$('#v-chk').hidden&&st.ok===k&&sig()===k){ history.replaceState(null,'','#/hub'); show('hub'); } },1800); } };
   const checkNow=async()=>{
     const n=checkNow.n=(checkNow.n||0)+1, msg=$('#chkMsg'), say=m=>{ if(n===checkNow.n) msg.textContent=m; };
     setReady(false); $('#chkWarn').innerHTML=''; $('#cName').innerHTML=cardName()?'<b>'+esc(cardName())+'</b>':'';
@@ -2907,7 +2908,7 @@ function renderSetup(app){
       if(n!==checkNow.n) return;
       if(!lc){ msg.innerHTML='<span class="err">카드를 불러오지 못했어요. 인터넷 연결을 확인해 주세요.</span>'; return; }
       const chk=await ensurePlayable(lc,false,say); if(n!==checkNow.n) return;
-      if(chk.bad.length){ msg.innerHTML=`<span class="err">${esc(chk.bad.join('·'))} 음원이 이 기기에서 재생되지 않아요. 인터넷 연결을 확인하거나 다른 카드를 골라 주세요.</span>`; return; }
+      if(chk.bad.length){ msg.innerHTML=`<span class="err">${esc(chk.bad.join('·'))} 음원이 이 기기에서 재생되지 않아요. 인터넷 연결을 확인하거나 다른 카드를 골라 주세요.</span> <button class="link" type="button" data-refind>녹음 다시 찾기</button>`; return; }
       doneCheck(chk.c,chk.c._warn); return;
     }
     const full=readCardBox();
@@ -2917,12 +2918,14 @@ function renderSetup(app){
     /* 학생이 처음 누르자마자 재생되도록 모든 부분이 실제로 재생되는지 확인하고, 안 되면 같은 곡·같은 악장의 다른 녹음(없으면 MIDI)으로 바꾼다 */
     const chk=await ensurePlayable(full,true,say); if(n!==checkNow.n) return;
     persist();
-    if(chk.bad.length){ msg.innerHTML=`<span class="err">${esc(chk.bad.join('·'))} 부분에서 재생되는 녹음을 찾지 못했어요. 아래에서 다른 녹음을 고르거나 구글 드라이브 녹음을 넣은 뒤 [다시 확인]을 눌러 주세요.</span>`; audioCheck(); return; }
+    if(chk.bad.length){ msg.innerHTML=`<span class="err">${esc(chk.bad.join('·'))} 부분에서 재생되는 녹음을 찾지 못했어요. 위 목록에서 [다른 녹음 찾기]로 고르거나 구글 드라이브 녹음을 넣으면 바로 다시 확인해요.</span> <button class="link" type="button" data-refind>녹음 다시 찾기</button>`; audioCheck(); return; }
     doneCheck(chk.c,chk.c._warn); audioCheck();
   };
-  const receiveCard=c=>{ $('#cardIn').value=JSON.stringify(c,null,1); document.querySelector('input[name=cm][value=paste]').checked=true; lsDel('clara-wait'); st.ok=''; persist();
+  const receiveCard=c=>{ touched=false; $('#cardIn').value=JSON.stringify(c,null,1); document.querySelector('input[name=cm][value=paste]').checked=true; lsDel('clara-wait'); st.ok=''; persist();
     history.replaceState(null,'','#/chk'); show('chk'); toast('카드를 받았어요. 음원을 확인할게요.'); checkNow(); };
-  $('#chkA').onclick=checkNow;
+  let touched=false;
+  $('#chkSec').addEventListener('click',e=>{ if(e.target.closest('[data-refind]')) checkNow(); });
+  manualRecheck.fn=quiet=>{ touched=true; if(!quiet) toast('골라 주신 녹음이 재생되는지 확인하고 있어요.'); checkNow().then(()=>{ if(sig()===st.ok){ toast('✓ 확인됐어요. [다음 →]을 누르세요.'); $('#chkMsg').scrollIntoView({block:'center',behavior:'smooth'}); } }); };
   $('#toHub').onclick=async()=>{ if(sig()!==st.ok){ await checkNow(); if(sig()!==st.ok) return; } go('hub'); };
   $('#resetSetup').onclick=()=>{ if(!confirm('입력한 폼 주소·카드·설정을 모두 지우고 처음부터 할까요?')) return; lsDel('clara-setup'); lsDel('clara-wait'); location.href=location.pathname; };
   $('#cpPrompt').onclick=()=>copyText(CARD_PROMPT,'요청문을 복사했어요. Claude에게 붙여넣고 곡명을 적어 보내세요.');
@@ -2944,7 +2947,7 @@ function renderSetup(app){
   /* 새 곡: 같은 탭에서 Claude 카드 만들기로 갔다가 카드를 들고 돌아온다(#card=) */
   $('#mkGo').onclick=()=>{ document.querySelector('input[name=cm][value=paste]').checked=true; persist(); lsSet('clara-wait',{t:Date.now(),back:base}); location.href=CARD_MAKER_URL; };
   $('#exBtn').onclick=()=>{ $('#exBox').hidden=!$('#exBox').hidden; };
-  $('#exBox').addEventListener('click',e=>{ const b=e.target.closest('[data-lib]'); if(!b) return; $('#lib').value=b.dataset.lib; document.querySelector('input[name=cm][value=lib]').checked=true; persist(); go('chk'); checkNow(); });
+  $('#exBox').addEventListener('click',e=>{ const b=e.target.closest('[data-lib]'); if(!b) return; touched=false; $('#lib').value=b.dataset.lib; document.querySelector('input[name=cm][value=lib]').checked=true; persist(); go('chk'); checkNow(); });
   $('#pasteGo').onclick=()=>{ if(!readCardBox()){ toast('카드를 읽을 수 없어요. { 부터 } 까지 붙여 넣어 주세요.'); return; } document.querySelector('input[name=cm][value=paste]').checked=true; st.ok=''; persist(); go('chk'); checkNow(); };
   window.onmessage=e=>{ const d=e.data; if(!d||d.t!=='clara-card'||typeof d.h!=='string'||!$('#cardIn')) return;
     unpack(d.h).then(c=>{ try{ e.source&&e.source.postMessage({t:'clara-ack'},e.origin||'*'); }catch(x){} receiveCard(c); window.focus(); }).catch(()=>{}); };
@@ -3184,6 +3187,8 @@ async function commonsSearch(text,midi){
   return L.filter(p=>/^(audio|application\/ogg|video)/.test(p.imageinfo[0].mime||'')&&!/midi?$/i.test(p.imageinfo[0].mime||'')&&!/\.midi?$/i.test(p.title));
 }
 function plainMeta(p,k){ const v=(((p.imageinfo||[])[0]||{}).extmetadata||{})[k]; return v?String(v.value).replace(/<[^>]*>/g,'').trim():''; }
+/* 선생님이 녹음을 직접 고르거나 시작·끝을 고치면 바로 다시 확인한다(설정 화면이 연결해 둔다) */
+function manualRecheck(quiet){ if(typeof manualRecheck.fn==='function') manualRecheck.fn(quiet); else audioCheck(); }
 function readCardBox(){ try{ return JSON.parse($('#cardIn').value.replace(/^[^{]*/,'').replace(/[^}]*$/,'')); }catch(e){ return null; } }
 /* 구글 드라이브 공유 링크는 바로 재생되는 주소로 바꾼다. 드롭박스 공유 링크도 마찬가지 */
 function directAudioUrl(raw){
@@ -3259,7 +3264,7 @@ async function rerollSection(i,row){
         const c2=readCardBox(), s2=c2.sections[i]; if(!await prepareMidi({commons:n,end:s2.end})) continue;
         s2.commons=n; c2.credit=`음원: ${plainMeta(p,'Artist')||'작자 미상'}, ${plainMeta(p,'LicenseShortName')||'라이선스 확인 필요'}, Wikimedia Commons (MIDI)`;
         writeCardBox(c2); rerollSection.last={m:s2.m,name:n,midi:true}; toast('맞는 녹음이 없어 같은 곡의 MIDI(컴퓨터 연주)로 바꿨어요. 구간 시각을 꼭 확인해 주세요.'); rerollSection.why=''; return true; } } }
-  catch(e){ if(e&&e.busy){ note('위키미디어에 요청이 몰려 잠시 거절됐어요. 1~2분 뒤 [음원 확인]을 다시 눌러 주세요.'); return false; } }
+  catch(e){ if(e&&e.busy){ note('위키미디어에 요청이 몰려 잠시 거절됐어요. 1~2분 뒤 아래 [녹음 다시 찾기]를 눌러 주세요.'); return false; } }
   rerollSection.why=''; note('같은 곡·같은 악장의 녹음을 찾지 못해 바꾸지 않았어요. 아래 검색어 칸에 영문(예: Vivaldi Spring)을 적고 [다른 녹음 찾기]로 직접 골라 주세요.'); return false;
 }
 function queueReroll(i,row){
@@ -3275,7 +3280,7 @@ async function audioCheck(){
   box.innerHTML='<p class="hint">위키미디어에서 음원을 확인하는 중…</p>';
   let pages=[]; audioCheck.err='';
   try{ const names=c.sections.flatMap(s=>[s.commons].concat(s.commons_alt||[])).filter(Boolean); if(names.length) pages=await commonsInfo(names); }
-  catch(e){ audioCheck.err=e&&e.busy?'<p class="err">위키미디어에 요청이 몰려 잠시 거절됐어요. 1~2분 뒤 [음원 확인]을 다시 눌러 주세요. 그동안 아래 \'내 구글 드라이브에서 가져오기\'를 써도 돼요.</p>':'<p class="err">위키미디어에 연결하지 못했어요. 인터넷 연결을 확인해 주세요.</p>'; }
+  catch(e){ audioCheck.err=e&&e.busy?'<p class="err">위키미디어에 요청이 몰려 잠시 거절됐어요. 1~2분 뒤 아래 [녹음 다시 찾기]를 눌러 주세요. 그동안 아래 \'내 구글 드라이브에서 가져오기\'를 써도 돼요.</p>':'<p class="err">위키미디어에 연결하지 못했어요. 인터넷 연결을 확인해 주세요.</p>'; }
   const exists=n=>{ const t=('File:'+String(n).replace(/^File:/i,'')).replace(/_/g,' '); return pages.some(p=>p.title===t&&!('missing' in p)&&p.imageinfo); };
   let changed=false;
   const pageOf=n=>{ const t=('File:'+String(n).replace(/^File:/i,'')).replace(/_/g,' '); return pages.find(p=>p.title===t); };
@@ -3300,15 +3305,15 @@ async function audioCheck(){
       f.innerHTML='<p class="hint">재생되는지 확인하는 중…</p>';
       const r=await probeAudio([u],15000);
       if(r<0){ f.innerHTML='<p class="err">이 녹음이 재생되지 않아요. 공유가 [링크가 있는 모든 사용자]로 되어 있는지, 파일이 mp3·m4a 같은 소리 파일인지 확인해 주세요.</p>'; return; }
-      const c2=readCardBox(); const sc=c2.sections[i]; sc.src=u; delete sc.commons; delete sc.commons_alt;
+      const c2=readCardBox(); const sc=c2.sections[i]; sc.src=u; sc.pick=1; delete sc.commons; delete sc.commons_alt;
       const D=probeAudio.dur; if(isFinite(D)&&D>0&&sc.end!=null&&+sc.end>D){ sc.end=Math.floor(D); sc.start=Math.max(0,Math.min(+sc.start||0,sc.end-40)); }
-      c2.credit='음원: 선생님 구글 드라이브'; writeCardBox(c2); persistCard(); toast(`${sc.m}에 구글 드라이브 녹음을 넣었어요. 시작·끝을 확인해 주세요.`); audioCheck(); };
+      c2.credit='음원: 선생님 구글 드라이브'; writeCardBox(c2); persistCard(); toast(`${sc.m}에 구글 드라이브 녹음을 넣었어요. 바로 확인할게요.`); manualRecheck(); };
     if(sec.commons&&exists(sec.commons)) prepareMidi(sec).then(()=>probeAudio(srcList(sec))).then(r=>{
       const tag=row.querySelector('.ok'); if(!tag) return;
       if(r===-1){ tag.className='warn'; tag.textContent='✗ 파일은 있지만 재생되지 않아요(형식 문제일 수 있어요)'; audioCheck.missing=(audioCheck.missing||0)+1; const pv=row.querySelector('[data-play]'); if(pv) pv.remove(); queueReroll(i,row); }
       else if(r>=0) tag.textContent='✓ 음원 있음 · 재생 확인'+(isMidi(sec.commons)?' (MIDI · 컴퓨터 연주)':'');
     });
-    row.querySelectorAll('.sec-n').forEach(inp=>inp.onchange=()=>{ const c2=readCardBox(); if(!c2) return; const v=inp.value===''?null:Math.max(0,+inp.value); if(v==null) delete c2.sections[i][inp.dataset.k]; else c2.sections[i][inp.dataset.k]=v; writeCardBox(c2); });
+    row.querySelectorAll('.sec-n').forEach(inp=>inp.onchange=()=>{ const c2=readCardBox(); if(!c2) return; const v=inp.value===''?null:Math.max(0,+inp.value); if(v==null) delete c2.sections[i][inp.dataset.k]; else c2.sections[i][inp.dataset.k]=v; writeCardBox(c2); clearTimeout(manualRecheck.t); manualRecheck.t=setTimeout(()=>manualRecheck(true),900); });
     const pb=row.querySelector('[data-play]'); if(pb) pb.onclick=async()=>{ const c2=readCardBox(), s=c2.sections[i]; await prepareMidi(s); const one=c2.sections.length===1; previewPlay(srcList(s),one?0:s.start,one?null:s.end,pb); };
     row.querySelector('[data-find]').onclick=async()=>{
       const f=row.querySelector('.found'); f.innerHTML='<p class="hint">찾는 중…</p>';
@@ -3322,7 +3327,7 @@ async function audioCheck(){
       f.innerHTML='<p class="hint">검색어: '+esc(used)+'</p>';
       f.innerHTML+=res.map((p,k)=>`<div class="cand"><button class="btn ghost small pv" type="button" data-k="${k}">▶</button> <span>${esc(p.title.replace(/^File:/,''))}</span> <span class="hint">${esc(plainMeta(p,'Artist'))} · ${esc(plainMeta(p,'LicenseShortName'))}</span> <button class="btn small" type="button" data-use="${k}">이것으로</button></div>`).join('');
       f.querySelectorAll('[data-k]').forEach(b=>b.onclick=()=>{ const p=res[+b.dataset.k]; previewPlay(commonsUrls(p.title),0,40,b); });
-      f.querySelectorAll('[data-use]').forEach(b=>b.onclick=async()=>{ const p=res[+b.dataset.use], c2=readCardBox(); const oldN=c2.sections[i].commons; c2.sections[i].commons=p.title.replace(/^File:/,'').replace(/ /g,'_'); const pd=((p.imageinfo||[])[0]||{}).duration; const fm=c2.sections.length===1?oneFromStart(c2.sections[i],pd>0?+pd:0):refit(c2.sections[i],oldN?await durationOf(oldN):0,pd>0?+pd:0); const lic=plainMeta(p,'LicenseShortName'), art=plainMeta(p,'Artist'); c2.credit=`음원: ${art||'작자 미상'}, ${lic||'라이선스 확인 필요'}, Wikimedia Commons`; writeCardBox(c2); toast('녹음을 바꿨어요. '+fm); audioCheck(); });
+      f.querySelectorAll('[data-use]').forEach(b=>b.onclick=async()=>{ const p=res[+b.dataset.use], c2=readCardBox(); const oldN=c2.sections[i].commons; c2.sections[i].commons=p.title.replace(/^File:/,'').replace(/ /g,'_'); c2.sections[i].pick=1; delete c2.sections[i].src; const pd=((p.imageinfo||[])[0]||{}).duration; const fm=c2.sections.length===1?oneFromStart(c2.sections[i],pd>0?+pd:0):refit(c2.sections[i],oldN?await durationOf(oldN):0,pd>0?+pd:0); const lic=plainMeta(p,'LicenseShortName'), art=plainMeta(p,'Artist'); c2.credit=`음원: ${art||'작자 미상'}, ${lic||'라이선스 확인 필요'}, Wikimedia Commons`; writeCardBox(c2); toast('녹음을 바꿨어요. 바로 확인할게요. '+fm); manualRecheck(); });
     };
   });
 }
@@ -3334,7 +3339,7 @@ async function ensurePlayable(c,canFix,msg){
     { const s0=c.sections[i]; if(canFix&&!s0.orig&&s0.commons){ s0.orig=s0.commons; if(!s0.mov&&wantMov(c,s0)) s0.mov=wantMov(c,s0); writeCardBox(c); } }
     await prepareMidi(c.sections[i]);
     let r=await probeAudio(srcList(c.sections[i]),12000);
-    if(r<0&&canFix){
+    if(r<0&&canFix&&!c.sections[i].pick){
       msg(`${m} 음원이 재생되지 않아 같은 곡·같은 악장의 다른 녹음을 찾는 중…`);
       audioCheck.tries={}; rerollSection.last=null; const ok=await rerollSection(i,null);
       if(ok){ c=readCardBox()||c; await prepareMidi(c.sections[i]); r=await probeAudio(srcList(c.sections[i]),12000);
@@ -3354,9 +3359,9 @@ async function ensurePlayable(c,canFix,msg){
         (c._warn=c._warn||[]).push(`${m}: 구간을 ${st0}~${en0}초 → ${st}~${en}초로 고쳤어요(최소 ${MIN_SEG}초${D<MIN_SEG?', 녹음이 '+D+'초라 전체':''}). 구간 듣기로 확인해 주세요.`); } }
     let pg=null; try{ pg=(await commonsInfo([c.sections[i].commons]))[0]; }catch(e){}
     let f=c.sections[i].commons?fitsCard(c,c.sections[i],c.sections[i].commons,pg):{ok:true};
-    if(!f.ok&&canFix){ msg(`${m} 녹음이 ${f.why}이라 맞는 녹음을 찾는 중…`); audioCheck.tries={}; rerollSection.why=f.why; rerollSection.last=null;
+    if(!f.ok&&canFix&&!c.sections[i].pick){ msg(`${m} 녹음이 ${f.why}이라 맞는 녹음을 찾는 중…`); audioCheck.tries={}; rerollSection.why=f.why; rerollSection.last=null;
       if(await rerollSection(i,null)){ const L=rerollSection.last; if(L) (c._warn=c._warn||[]).push(`${m}: 처음 녹음이 ${f.why}이라 ${L.midi?'같은 곡·같은 악장의 MIDI(컴퓨터 연주)':'같은 곡·같은 악장의 다른 녹음'}(${L.name})으로 바꿨어요.`); c=readCardBox()||c; try{ pg=(await commonsInfo([c.sections[i].commons]))[0]; }catch(e){} f=fitsCard(c,c.sections[i],c.sections[i].commons,pg); } }
-    if(!f.ok) (c._warn=c._warn||[]).push(`${m}: ${f.why}일 수 있어요. 아래 음원 확인에서 꼭 들어 보세요.`);
+    if(!f.ok&&!c.sections[i].pick) (c._warn=c._warn||[]).push(`${m}: ${f.why}일 수 있어요. 아래 음원 확인에서 꼭 들어 보세요.`);
   }
   { const ms=c.sections.filter(secMidi).map(x=>x.m); if(ms.length) (c._warn=c._warn||[]).push(`${ms.join('·')}은 MIDI(컴퓨터 연주)라서 악기·음색을 묻는 문항(편성${ms.length?', 그 부분의 독주와 합주·선율을 맡은 소리':''}${timbreOff(c,'7-1')?', 부분 비교':''})은 빼고 내요. 채점실도 같은 기준으로 채점해요.`); }
   /* 가장 긴 구간이 가장 짧은 구간의 1.5배를 넘지 않게 */
