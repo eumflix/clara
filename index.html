@@ -2503,23 +2503,94 @@ function commonsUrls(name){
   return [`${base}transcoded/${h[0]}/${h.slice(0,2)}/${enc}/${enc}.mp3`,orig];
 }
 const isMidi=n=>/\.(mid|midi|kar)$/i.test(String(n||''));
-/* 재생 주소 목록. alts=true면 대체 녹음(commons_alt)도 뒤에 붙인다. MIDI는 휴대폰에서 재생되지 않으므로 쓰지 않는다 */
-function srcList(sec,alts){
+/* MIDI: 위키미디어가 소리 파일로 바꿔 둔 것(mp3·ogg)을 먼저 쓰고, 없으면 기기 안에서 소리로 만들어 <audio>로 튼다 */
+function midiUrls(name){ name=String(name).trim().replace(/^File:/i,'').replace(/ /g,'_'); const h=md5(name), enc=encodeURIComponent(name), b='https://upload.wikimedia.org/wikipedia/commons/';
+  return {conv:[`${b}transcoded/${h[0]}/${h.slice(0,2)}/${enc}/${enc}.mp3`,`${b}transcoded/${h[0]}/${h.slice(0,2)}/${enc}/${enc}.ogg`],raw:`${b}${h[0]}/${h.slice(0,2)}/${enc}`}; }
+const MIDI_BLOB={};
+/* 재생 주소 목록. 대체 후보(commons_alt)는 곡이 맞는지 확인되지 않았으므로 쓰지 않는다 */
+function srcList(sec){
   const out=[];
   if(sec.src) (Array.isArray(sec.src)?sec.src:[sec.src]).forEach(u=>{ if(!isMidi(u)) out.push(u); });
-  const names=[sec.commons].concat(alts?(sec.commons_alt||[]):[]).filter(n=>n&&!isMidi(n));
-  names.forEach(n=>commonsUrls(n).forEach(u=>out.push(u)));
+  const n=sec.commons;
+  if(n&&isMidi(n)){ if(MIDI_BLOB[n]) out.push(MIDI_BLOB[n]); midiUrls(n).conv.forEach(u=>out.push(u)); }
+  else if(n) commonsUrls(n).forEach(u=>out.push(u));
   return out;
 }
+/* MIDI 구간 준비: 바꿔 둔 소리 파일이 있으면 그대로, 없으면 MIDI를 받아 피아노 비슷한 소리로 만든다(구간 끝까지) */
+async function prepareMidi(sec){
+  const n=sec&&sec.commons; if(!n||!isMidi(n)) return true; if(MIDI_BLOB[n]) return true;
+  if(await probeAudio(midiUrls(n).conv,8000)>=0) return true;
+  try{ const r=await fetch(midiUrls(n).raw,{credentials:'omit'}); if(!r.ok) return false;
+    const notes=parseMidi(await r.arrayBuffer()); if(!notes.length) return false;
+    MIDI_BLOB[n]=URL.createObjectURL(await renderNotes(notes,(sec.end!=null?+sec.end:120)+5)); return true; }catch(e){ return false; }
+}
+function parseMidi(buf){
+  const d=new DataView(buf); let p=0;
+  const str=k=>{ let s=''; for(let i=0;i<k;i++) s+=String.fromCharCode(d.getUint8(p+i)); p+=k; return s; };
+  if(str(4)!=='MThd') throw new Error('midi');
+  const hl=d.getUint32(p); p+=4; const nt=d.getUint16(p+2), div=d.getUint16(p+4); p+=hl;
+  if(div&0x8000) throw new Error('smpte');
+  const ev=[];
+  for(let t=0;t<nt&&p+8<=d.byteLength;t++){
+    const id=str(4), len=d.getUint32(p); p+=4; const end=Math.min(d.byteLength,p+len);
+    if(id!=='MTrk'){ p=end; continue; }
+    let tick=0, run=0;
+    const vlq=()=>{ let v=0,b; do{ b=d.getUint8(p++); v=(v<<7)|(b&0x7f); }while(b&0x80&&p<end); return v; };
+    while(p<end){
+      tick+=vlq(); let st=d.getUint8(p);
+      if(st<0x80) st=run; else p++;
+      if(st===0xFF){ const ty=d.getUint8(p++), l=vlq(); if(ty===0x51&&l===3) ev.push({tick,k:0,v:(d.getUint8(p)<<16)|(d.getUint8(p+1)<<8)|d.getUint8(p+2)}); p+=l; continue; }
+      if(st===0xF0||st===0xF7){ p+=vlq(); continue; }
+      run=st; const hi=st&0xF0, ch=st&0x0F, a=d.getUint8(p++), b=(hi===0xC0||hi===0xD0)?0:d.getUint8(p++);
+      if(hi===0x90&&b>0) ev.push({tick,k:2,ch,n:a,v:b});
+      else if(hi===0x80||(hi===0x90&&b===0)) ev.push({tick,k:1,ch,n:a});
+      else if(hi===0xB0&&a===64) ev.push({tick,k:3,ch,v:b});
+    }
+    p=end;
+  }
+  ev.sort((x,y)=>x.tick-y.tick||x.k-y.k);
+  let tempo=500000, last=0, sec=0; const notes=[], open={}, ped={}, held={};
+  const close=(key,t)=>{ const o=open[key]; if(!o) return; notes.push({n:o.n,v:o.v,t:o.t,d:Math.max(0.05,t-o.t)}); delete open[key]; };
+  for(const e of ev){ sec+=(e.tick-last)*tempo/1e6/div; last=e.tick;
+    if(e.k===0){ tempo=e.v; continue; } if(e.ch===9) continue;
+    const key=e.ch+':'+e.n;
+    if(e.k===2){ close(key,sec); open[key]={n:e.n,v:e.v,t:sec}; }
+    else if(e.k===1){ if(ped[e.ch]) (held[e.ch]=held[e.ch]||[]).push(key); else close(key,sec); }
+    else { const on=e.v>=64; if(!on&&ped[e.ch]){ (held[e.ch]||[]).forEach(k=>close(k,sec)); held[e.ch]=[]; } ped[e.ch]=on; }
+  }
+  Object.keys(open).forEach(k=>close(k,sec));
+  return notes;
+}
+async function renderNotes(notes,until){
+  const SR=22050, total=Math.min(until,Math.max(...notes.map(x=>x.t+x.d))+2,900);
+  const OAC=window.OfflineAudioContext||window.webkitOfflineAudioContext;
+  const ctx=new OAC(1,Math.ceil(SR*total),SR);
+  const comp=ctx.createDynamicsCompressor(), master=ctx.createGain(); master.gain.value=0.3; master.connect(comp); comp.connect(ctx.destination);
+  notes.forEach(x=>{ if(x.t>=total) return;
+    const f=440*Math.pow(2,(x.n-69)/12), vel=Math.pow(x.v/127,1.5)*0.6, tau=Math.max(0.35,Math.min(4,2.4*Math.pow(2,-(x.n-60)/24)));
+    const off=Math.min(x.t+x.d,x.t+tau*4), end=Math.min(total,off+0.4);
+    const g=ctx.createGain(); g.gain.setValueAtTime(0,x.t); g.gain.linearRampToValueAtTime(vel,x.t+0.006); g.gain.setTargetAtTime(0,x.t+0.006,tau); g.gain.setTargetAtTime(0,off,0.08);
+    const o1=ctx.createOscillator(); o1.type='triangle'; o1.frequency.value=f;
+    const o2=ctx.createOscillator(); o2.type='sine'; o2.frequency.value=f*2; const g2=ctx.createGain(); g2.gain.value=0.2;
+    o1.connect(g); o2.connect(g2); g2.connect(g); g.connect(master); o1.start(x.t); o2.start(x.t); o1.stop(end); o2.stop(end); });
+  const buf=await new Promise((res,rej)=>{ const pr=ctx.startRendering(); if(pr&&pr.then) pr.then(res,rej); else ctx.oncomplete=e=>res(e.renderedBuffer); });
+  const ch=buf.getChannelData(0), n=ch.length, out=new DataView(new ArrayBuffer(44+n*2)), w=(o,s)=>{ for(let i=0;i<s.length;i++) out.setUint8(o+i,s.charCodeAt(i)); };
+  w(0,'RIFF'); out.setUint32(4,36+n*2,true); w(8,'WAVEfmt '); out.setUint32(16,16,true); out.setUint16(20,1,true); out.setUint16(22,1,true); out.setUint32(24,SR,true); out.setUint32(28,SR*2,true); out.setUint16(32,2,true); out.setUint16(34,16,true); w(36,'data'); out.setUint32(40,n*2,true);
+  for(let i=0;i<n;i++){ const v=Math.max(-1,Math.min(1,ch[i])); out.setInt16(44+i*2,v<0?v*0x8000:v*0x7fff,true); }
+  return new Blob([out],{type:'audio/wav'});
+}
+/* 구간이 원하는 악장: 카드의 mov → 구간 work_en → 처음 제안된 파일 이름 → (한 구간이면) 곡 전체 이름 */
+function wantMov(c,s){ return (+s.mov||0)||movNum(s.work_en)||movNum(String(s.orig||'').replace(/_/g,' '))||(c.sections.length===1?(movNum((c.info||{}).work_en)||movNum((c.info||{}).piece)):0); }
 /* 학생에게 보낼 카드: 정답·해설·곡 정보(가림이면)를 뺀다 */
 function studentCard(c){
-  const s={v:c.items?1:2,id:c.id,credit:c.credit,sections:c.sections.map(x=>{const o={m:x.m};['commons','commons_alt','src','start','end'].forEach(k=>{if(x[k]!=null)o[k]=x[k];});return o;})};
+  const s={v:c.items?1:2,id:c.id,credit:c.credit,sections:c.sections.map(x=>{const o={m:x.m};['commons','src','start','end','mov'].forEach(k=>{if(x[k]!=null)o[k]=x[k];});return o;})};
   if(c.items) s.items=c.items.map(it=>{const o={id:it.id,step:it.step,q:it.q,opts:it.opts};if(it.sec)o.sec=it.sec;if(it.easy)o.easy=it.easy;return o;});
   if(Array.isArray(c.skip)&&c.skip.length) s.skip=c.skip;
   const w=QORDER.filter(k=>QS[k].opt&&c.key&&c.key[k]!=null&&!(c.skip||[]).includes(k)); if(w.length) s.with=w;
   if(c.moments) s.moments=c.moments;
   if(c.about) s.about=c.about;
   const fv=feelOf(c); if(fv) s.feel=fv;
+  if(c.sections.length>1&&feelTogether(c)) s.one=1;
   if(Array.isArray(c.relisten)&&c.relisten.length) s.relisten=c.relisten.map(r=>({m:r.m,t:+r.t||0,tip:r.tip||''}));
   if(c.info){ s.info={composer:c.info.composer,piece:c.info.piece}; ['composer_en','work_en'].forEach(k=>{ if(c.info[k]) s.info[k]=c.info[k]; }); }
   if(!c.blind) s.show=1;
@@ -2535,6 +2606,12 @@ function feelOf(c){
   if(s1.length>=4) o.s1=s1; if(s2.length>=4) o.s2=s2;
   if(f.react&&typeof f.react==='object'){ const r={}; ['s1','s2','s3why','s8','color'].forEach(k=>{ const L=list(f.react[k],4,70); if(L.length) r[k]=L; }); if(Object.keys(r).length) o.react=r; }
   return Object.keys(o).length?o:null;
+}
+/* 부분끼리 느낌이 비슷하면 촉감·느낌 낱말을 한 번만 묻는다: 카드의 feel_one, 없으면 빠르기·셈여림·분위기 정답이 모두 같을 때 */
+function feelTogether(c){
+  if(c.feel_one===true) return true; if(c.feel_one===false) return false;
+  const k=c.key||{}, ms=c.sections.map(s=>s.m), same=x=>{ const v=k[x]; if(!v||typeof v!=='object') return null; const a=ms.map(m=>v[m]); return a.every(y=>y!=null)?a.every(y=>y===a[0]):null; };
+  const r=['5-1','5-2','6-1'].map(same).filter(x=>x!=null); return r.length>=2&&r.every(Boolean);
 }
 /* 카드 어휘를 먼저 보이고, 모자라면 기본 어휘로 채운다(더보기는 기본 어휘) */
 function feelOpts(k,base,more){
@@ -2928,7 +3005,8 @@ const NICK_ALIAS={turca:['turkish','turkischer','turque'],turkish:['turca'],moon
 function movNum(t){ t=String(t||''); const R={i:1,ii:2,iii:3,iv:4,v:5,vi:6};
   let m=t.match(/(?:^|[\s_(\-–])(I{1,3}|IV|VI?|V)\.(?=[\s_])/); if(m) return R[m[1].toLowerCase()];
   m=t.match(/(\d)\s*(?:st|nd|rd|th)[\s_]*(?:movement|mvt)/i)||t.match(/(?:movement|mvt\.?)[\s_]*(\d)/i)||t.match(/(\d)\s*악장/); return m?+m[1]:0; }
-function fitsCard(c,s,name,page){
+/* strict: 자동으로 바꿀 후보는 작곡가 + (작품 번호 또는 곡 별명) + (악장이 있으면) 같은 악장이 이름·설명에 분명히 있어야 한다 */
+function fitsCard(c,s,name,page,strict){
   const info=c.info||{}, meta=k=>plainMeta(page||{},k);
   const head=normTxt(String(name).replace(/\.[a-z0-9]+$/i,'')+' '+meta('ObjectName'));
   const all=head+' '+normTxt(meta('ImageDescription')+' '+meta('Categories'));
@@ -2936,13 +3014,17 @@ function fitsCard(c,s,name,page){
   if(comp.length&&!comp.some(k=>all.includes(k))) return {ok:false,why:'작곡가가 다른 녹음'};
   const work=normTxt([info.work_en,info.piece].filter(Boolean).join(' '));
   const cat=[...work.matchAll(/\b(op|opus|k|kv|bwv|rv|hob|woo)\s*(\d+)/g)].map(m=>m[2]);
-  const GEN=/^(sonata|sonate|piano|movement|symphony|concerto|major|minor|number|first|second|third|allegro|adagio|andante|presto|largo|suite|from|with|solo|string|violin)$/;
+  const GEN=/^(sonata|sonate|piano|movement|symphony|concerto|major|minor|number|first|second|third|allegro|adagio|andante|presto|largo|suite|from|with|solo|string|violin|sharp|flat|dur|moll)$/;
+  if(strict&&!comp.length) return {ok:false,why:'작곡가를 확인할 수 없는 녹음'};
   const words0=normTxt(info.work_en).split(' ').filter(x=>x.length>=5&&!GEN.test(x)&&!comp.includes(x));
   const words=words0.concat(...words0.map(w=>NICK_ALIAS[w]||[]));
   if(cat.length||words.length){ const catOk=cat.some(n=>new RegExp('\\b(op|opus|k|kv|bwv|rv|hob|woo)\\s*'+n+'\\b').test(all)); const wOk=words.some(w=>all.includes(w));
-    if(!catOk&&!wOk) return {ok:false,why:'곡 이름·작품 번호가 맞지 않는 녹음'}; }
-  const want=movNum(info.work_en)||movNum(info.piece), got=movNum(String(name).replace(/_/g,' ')+' '+meta('ObjectName'));
+    if(!catOk&&!wOk) return {ok:false,why:'곡 이름·작품 번호가 맞지 않는 녹음'};
+    /* 같은 종류의 다른 작품 번호가 적혀 있으면(예: Op. 27 대신 Op. 13) 다른 곡 */
+    if(cat.length&&!catOk&&/\b(op|opus|k|kv|bwv|rv|hob|woo)\s*\d+/.test(head)) return {ok:false,why:'작품 번호가 다른 녹음'}; }
+  const want=s?wantMov(c,s):(movNum(info.work_en)||movNum(info.piece)), got=movNum(String(name).replace(/_/g,' ')+' '+meta('ObjectName'))||movNum(meta('ImageDescription'));
   if(want&&got&&want!==got) return {ok:false,why:'다른 악장의 녹음'};
+  if(strict&&want&&!got) return {ok:false,why:'몇 악장인지 알 수 없는 녹음'};
   const allow=[info.ensemble,info.ensemble_en,info.piece,info.work_en,s&&s.commons].join(' ').toLowerCase();
   const hasAny=Object.values(INSTR).some(r=>r.test(allow));
   if(hasAny){ const bad=Object.keys(INSTR).filter(k=>INSTR[k].test(head)&&!INSTR[k].test(allow)); if(bad.length) return {ok:false,why:'원곡에 없는 악기('+bad.join(', ')+') 연주'}; }
@@ -2976,10 +3058,12 @@ async function commonsSearchAny(queries){
   for(const q of queries){ const r=await commonsSearch(q); if(r.length) return {res:r,q}; }
   return {res:[],q:queries[0]||''};
 }
-async function commonsSearch(text){
-  const q=new URLSearchParams({action:'query',format:'json',origin:'*',generator:'search',gsrnamespace:'6',gsrlimit:'30',gsrsearch:text+' filetype:audio',prop:'imageinfo',iiprop:'url|mime|size|extmetadata',iiextmetadatafilter:'LicenseShortName|Artist|ObjectName|ImageDescription|Categories'});
+async function commonsSearch(text,midi){
+  const q=new URLSearchParams({action:'query',format:'json',origin:'*',generator:'search',gsrnamespace:'6',gsrlimit:'30',gsrsearch:text+(midi?' filemime:audio/midi':' filetype:audio'),prop:'imageinfo',iiprop:'url|mime|size|extmetadata',iiextmetadatafilter:'LicenseShortName|Artist|ObjectName|ImageDescription|Categories'});
   const r=await commonsFetch(q); const j=await r.json();
-  return Object.values((j.query||{}).pages||{}).filter(p=>p.imageinfo&&/^(audio|application\/ogg|video)/.test(p.imageinfo[0].mime||'')&&!/midi?$/i.test(p.imageinfo[0].mime||'')&&!/\.midi?$/i.test(p.title));
+  const L=Object.values((j.query||{}).pages||{}).filter(p=>p.imageinfo);
+  if(midi) return L.filter(p=>isMidi(p.title));
+  return L.filter(p=>/^(audio|application\/ogg|video)/.test(p.imageinfo[0].mime||'')&&!/midi?$/i.test(p.imageinfo[0].mime||'')&&!/\.midi?$/i.test(p.title));
 }
 function plainMeta(p,k){ const v=(((p.imageinfo||[])[0]||{}).extmetadata||{})[k]; return v?String(v.value).replace(/<[^>]*>/g,'').trim():''; }
 function readCardBox(){ try{ return JSON.parse($('#cardIn').value.replace(/^[^{]*/,'').replace(/[^}]*$/,'')); }catch(e){ return null; } }
@@ -3030,25 +3114,35 @@ async function rerollSection(i,row){
   const note=m=>{ const x=row&&row.querySelector('.found'); if(x) x.innerHTML='<p class="hint">'+esc(m)+'</p>'; };
   const c=readCardBox(); if(!c||!c.sections||!c.sections[i]) return false;
   const s=c.sections[i], key=(c.id||'')+':'+i; audioCheck.tries=audioCheck.tries||{};
+  if(!s.orig&&s.commons){ s.orig=s.commons; if(!s.mov&&wantMov(c,s)) s.mov=wantMov(c,s); writeCardBox(c); } /* 처음 제안된 녹음(곡·악장의 기준)을 남긴다 */
   if((audioCheck.tries[key]=(audioCheck.tries[key]||0)+1)>3) return false;
-  const tried=new Set([s.commons].concat(s.commons_alt||[]).filter(Boolean)); let probes=0;
+  const tried=new Set([s.commons].filter(Boolean)); let probes=0;
   note(rerollSection.why?('이 녹음은 '+rerollSection.why+'이라 다른 녹음을 찾는 중이에요…'):'이 파일은 재생되지 않아서 다른 녹음을 자동으로 찾는 중이에요…');
   const oldD=s.commons?await durationOf(s.commons):0;
   const cands=[]; (s.commons_alt||[]).forEach(n=>cands.push({name:n}));
-  try{ let fit=0; for(const q of searchQueries(c,s).slice(0,6)){ const res=await commonsSearch(q); res.forEach(p=>{ const n=p.title.replace(/^File:/,'').replace(/ /g,'_'); if(cands.some(x=>x.name===n)) return; const ok=fitsCard(c,s,n,p).ok; if(ok) fit++; cands.push({name:n,p}); }); if(fit>=6) break; } }catch(e){ if(e&&e.busy){ note('위키미디어에 요청이 몰려 잠시 거절됐어요. 1~2분 뒤 [음원 확인]을 다시 누르거나, 아래 \'내 구글 드라이브에서 가져오기\'를 써 주세요.'); return false; } }
+  try{ let fit=0; for(const q of searchQueries(c,s).slice(0,6)){ const res=await commonsSearch(q); res.forEach(p=>{ const n=p.title.replace(/^File:/,'').replace(/ /g,'_'); if(cands.some(x=>x.name===n)) return; const ok=fitsCard(c,s,n,p,true).ok; if(ok) fit++; cands.push({name:n,p}); }); if(fit>=6) break; } }catch(e){ if(e&&e.busy){ note('위키미디어에 요청이 몰려 잠시 거절됐어요. 1~2분 뒤 [음원 확인]을 다시 누르거나, 아래 \'내 구글 드라이브에서 가져오기\'를 써 주세요.'); return false; } }
   { const nw=normTxt(((c.info||{}).work_en)||'').split(' ').filter(x=>x.length>=5); const al=nw.concat(...nw.map(w=>NICK_ALIAS[w]||[])); const sc=x=>al.some(w=>normTxt(x.name).includes(w))?0:1; cands.sort((a,b)=>sc(a)-sc(b)); }
   for(const cd of cands){
     if(tried.has(cd.name)||isMidi(cd.name)) continue; tried.add(cd.name);
     if(!cd.p){ try{ cd.p=(await commonsInfo([cd.name]))[0]; }catch(e){} }
-    if(!fitsCard(c,s,cd.name,cd.p).ok) continue; if(++probes>8) break;
-    note('다른 녹음을 시험하는 중… ('+probes+')');
+    if(!fitsCard(c,s,cd.name,cd.p,true).ok) continue; if(++probes>8) break;
+    note('같은 곡·같은 악장의 다른 녹음을 시험하는 중… ('+probes+')');
     const r=await probeAudio(commonsUrls(cd.name),8000); if(r<0) continue;
     const dur=probeAudio.dur, c2=readCardBox(), s2=c2.sections[i];
     s2.commons=cd.name; const fitMsg=c2.sections.length===1?oneFromStart(s2,dur):refit(s2,oldD,dur);
     if(cd.p){ const lic=plainMeta(cd.p,'LicenseShortName'), art=plainMeta(cd.p,'Artist'); c2.credit=`음원: ${art||'작자 미상'}, ${lic||'라이선스 확인 필요'}, Wikimedia Commons`; }
-    writeCardBox(c2); toast((rerollSection.why?'곡과 맞지 않는 녹음이라':'재생되지 않아')+' 녹음을 자동으로 바꿨어요. '+fitMsg); rerollSection.why=''; return true;
+    writeCardBox(c2); rerollSection.last={m:s2.m,name:cd.name,midi:false}; toast((rerollSection.why?'곡과 맞지 않는 녹음이라':'재생되지 않아')+' 같은 곡·같은 악장의 다른 녹음으로 바꿨어요. '+fitMsg); rerollSection.why=''; return true;
   }
-  rerollSection.why=''; note('자동으로 찾지 못했어요. 아래 검색어 칸에 영문(예: Vivaldi Spring)을 적고 [다른 녹음 찾기]를 눌러 주세요.'); return false;
+  /* 맞는 녹음이 없으면: 같은 곡·같은 악장의 MIDI를 찾아 튼다(컴퓨터 연주) */
+  try{ const seen=new Set();
+    for(const q of searchQueries(c,s).slice(0,4)){ note('같은 곡의 MIDI(컴퓨터 연주)를 찾는 중…');
+      for(const p of await commonsSearch(q,true)){ const n=p.title.replace(/^File:/,'').replace(/ /g,'_'); if(seen.has(n)) continue; seen.add(n);
+        if(!fitsCard(c,s,n,p,true).ok) continue;
+        const c2=readCardBox(), s2=c2.sections[i]; if(!await prepareMidi({commons:n,end:s2.end})) continue;
+        s2.commons=n; c2.credit=`음원: ${plainMeta(p,'Artist')||'작자 미상'}, ${plainMeta(p,'LicenseShortName')||'라이선스 확인 필요'}, Wikimedia Commons (MIDI)`;
+        writeCardBox(c2); rerollSection.last={m:s2.m,name:n,midi:true}; toast('맞는 녹음이 없어 같은 곡의 MIDI(컴퓨터 연주)로 바꿨어요. 구간 시각을 꼭 확인해 주세요.'); rerollSection.why=''; return true; } } }
+  catch(e){ if(e&&e.busy){ note('위키미디어에 요청이 몰려 잠시 거절됐어요. 1~2분 뒤 [음원 확인]을 다시 눌러 주세요.'); return false; } }
+  rerollSection.why=''; note('같은 곡·같은 악장의 녹음을 찾지 못해 바꾸지 않았어요. 아래 검색어 칸에 영문(예: Vivaldi Spring)을 적고 [다른 녹음 찾기]로 직접 골라 주세요.'); return false;
 }
 function queueReroll(i,row){
   audioCheck.pending=(audioCheck.pending||0)+1;
@@ -3064,9 +3158,10 @@ async function audioCheck(){
   let pages=[]; audioCheck.err='';
   try{ const names=c.sections.flatMap(s=>[s.commons].concat(s.commons_alt||[])).filter(Boolean); if(names.length) pages=await commonsInfo(names); }
   catch(e){ audioCheck.err=e&&e.busy?'<p class="err">위키미디어에 요청이 몰려 잠시 거절됐어요. 1~2분 뒤 [음원 확인]을 다시 눌러 주세요. 그동안 아래 \'내 구글 드라이브에서 가져오기\'를 써도 돼요.</p>':'<p class="err">위키미디어에 연결하지 못했어요. 인터넷 연결을 확인해 주세요.</p>'; }
-  const exists=n=>{ if(isMidi(n)) return false; const t=('File:'+String(n).replace(/^File:/i,'')).replace(/_/g,' '); return pages.some(p=>p.title===t&&!('missing' in p)&&p.imageinfo); };
+  const exists=n=>{ const t=('File:'+String(n).replace(/^File:/i,'')).replace(/_/g,' '); return pages.some(p=>p.title===t&&!('missing' in p)&&p.imageinfo); };
   let changed=false;
-  c.sections.forEach(s=>{ if(s.commons&&!exists(s.commons)){ const alt=(s.commons_alt||[]).find(exists); if(alt){ s.commons=alt; changed=true; } } });
+  const pageOf=n=>{ const t=('File:'+String(n).replace(/^File:/i,'')).replace(/_/g,' '); return pages.find(p=>p.title===t); };
+  c.sections.forEach(s=>{ if(s.commons&&!exists(s.commons)){ if(!s.orig){ s.orig=s.commons; if(!s.mov&&wantMov(c,s)) s.mov=wantMov(c,s); changed=true; } const alt=(s.commons_alt||[]).find(n=>exists(n)&&fitsCard(c,s,n,pageOf(n),true).ok); if(alt){ s.commons=alt; changed=true; } } });
   if(changed) writeCardBox(c);
   audioCheck.missing=c.sections.filter(s=>!(s.commons&&exists(s.commons))&&!s.src).length;
   const q=[c.info&&c.info.composer,c.info&&c.info.piece].filter(Boolean).join(' ');
@@ -3090,13 +3185,13 @@ async function audioCheck(){
       const c2=readCardBox(); const sc=c2.sections[i]; sc.src=u; delete sc.commons; delete sc.commons_alt;
       const D=probeAudio.dur; if(isFinite(D)&&D>0&&sc.end!=null&&+sc.end>D){ sc.end=Math.floor(D); sc.start=Math.max(0,Math.min(+sc.start||0,sc.end-40)); }
       c2.credit='음원: 선생님 구글 드라이브'; writeCardBox(c2); persistCard(); toast(`${sc.m}에 구글 드라이브 녹음을 넣었어요. 시작·끝을 확인해 주세요.`); audioCheck(); };
-    if(sec.commons&&exists(sec.commons)) probeAudio(srcList(sec)).then(r=>{
+    if(sec.commons&&exists(sec.commons)) prepareMidi(sec).then(()=>probeAudio(srcList(sec))).then(r=>{
       const tag=row.querySelector('.ok'); if(!tag) return;
       if(r===-1){ tag.className='warn'; tag.textContent='✗ 파일은 있지만 재생되지 않아요(형식 문제일 수 있어요)'; audioCheck.missing=(audioCheck.missing||0)+1; const pv=row.querySelector('[data-play]'); if(pv) pv.remove(); queueReroll(i,row); }
-      else if(r>=0) tag.textContent='✓ 음원 있음 · 재생 확인';
+      else if(r>=0) tag.textContent='✓ 음원 있음 · 재생 확인'+(isMidi(sec.commons)?' (MIDI · 컴퓨터 연주)':'');
     });
     row.querySelectorAll('.sec-n').forEach(inp=>inp.onchange=()=>{ const c2=readCardBox(); if(!c2) return; const v=inp.value===''?null:Math.max(0,+inp.value); if(v==null) delete c2.sections[i][inp.dataset.k]; else c2.sections[i][inp.dataset.k]=v; writeCardBox(c2); });
-    const pb=row.querySelector('[data-play]'); if(pb) pb.onclick=()=>{ const c2=readCardBox(), s=c2.sections[i]; const one=c2.sections.length===1; previewPlay(srcList(s),one?0:s.start,one?null:s.end,pb); };
+    const pb=row.querySelector('[data-play]'); if(pb) pb.onclick=async()=>{ const c2=readCardBox(), s=c2.sections[i]; await prepareMidi(s); const one=c2.sections.length===1; previewPlay(srcList(s),one?0:s.start,one?null:s.end,pb); };
     row.querySelector('[data-find]').onclick=async()=>{
       const f=row.querySelector('.found'); f.innerHTML='<p class="hint">찾는 중…</p>';
       let res=[];
@@ -3118,11 +3213,14 @@ async function ensurePlayable(c,canFix,msg){
   const bad=[];
   for(let i=0;i<c.sections.length;i++){
     const m=c.sections[i].m; msg(`음원이 재생되는지 확인하는 중… (${m})`);
+    { const s0=c.sections[i]; if(canFix&&!s0.orig&&s0.commons){ s0.orig=s0.commons; if(!s0.mov&&wantMov(c,s0)) s0.mov=wantMov(c,s0); writeCardBox(c); } }
+    await prepareMidi(c.sections[i]);
     let r=await probeAudio(srcList(c.sections[i]),12000);
     if(r<0&&canFix){
-      msg(`${m} 음원이 재생되지 않아 다른 녹음을 찾는 중…`);
-      audioCheck.tries={}; const ok=await rerollSection(i,null);
-      if(ok){ c=readCardBox()||c; r=await probeAudio(srcList(c.sections[i]),12000); }
+      msg(`${m} 음원이 재생되지 않아 같은 곡·같은 악장의 다른 녹음을 찾는 중…`);
+      audioCheck.tries={}; rerollSection.last=null; const ok=await rerollSection(i,null);
+      if(ok){ c=readCardBox()||c; await prepareMidi(c.sections[i]); r=await probeAudio(srcList(c.sections[i]),12000);
+        const L=rerollSection.last; if(L) (c._warn=c._warn||[]).push(`${m}: 처음 녹음이 재생되지 않아 ${L.midi?'같은 곡·같은 악장의 MIDI(컴퓨터 연주)':'같은 곡·같은 악장의 다른 녹음'}(${L.name})으로 바꿨어요. 구간 듣기로 꼭 확인해 주세요.`); }
     }
     if(r<0){ bad.push(m); continue; }
     const dur=probeAudio.dur, sc=c.sections[i]; (c._dur=c._dur||{})[m]=dur;
@@ -3138,8 +3236,8 @@ async function ensurePlayable(c,canFix,msg){
         (c._warn=c._warn||[]).push(`${m}: 구간을 ${st0}~${en0}초 → ${st}~${en}초로 고쳤어요(최소 ${MIN_SEG}초${D<MIN_SEG?', 녹음이 '+D+'초라 전체':''}). 구간 듣기로 확인해 주세요.`); } }
     let pg=null; try{ pg=(await commonsInfo([c.sections[i].commons]))[0]; }catch(e){}
     let f=c.sections[i].commons?fitsCard(c,c.sections[i],c.sections[i].commons,pg):{ok:true};
-    if(!f.ok&&canFix){ msg(`${m} 녹음이 ${f.why}이라 맞는 녹음을 찾는 중…`); audioCheck.tries={}; rerollSection.why=f.why;
-      if(await rerollSection(i,null)){ c=readCardBox()||c; try{ pg=(await commonsInfo([c.sections[i].commons]))[0]; }catch(e){} f=fitsCard(c,c.sections[i],c.sections[i].commons,pg); } }
+    if(!f.ok&&canFix){ msg(`${m} 녹음이 ${f.why}이라 맞는 녹음을 찾는 중…`); audioCheck.tries={}; rerollSection.why=f.why; rerollSection.last=null;
+      if(await rerollSection(i,null)){ const L=rerollSection.last; if(L) (c._warn=c._warn||[]).push(`${m}: 처음 녹음이 ${f.why}이라 ${L.midi?'같은 곡·같은 악장의 MIDI(컴퓨터 연주)':'같은 곡·같은 악장의 다른 녹음'}(${L.name})으로 바꿨어요.`); c=readCardBox()||c; try{ pg=(await commonsInfo([c.sections[i].commons]))[0]; }catch(e){} f=fitsCard(c,c.sections[i],c.sections[i].commons,pg); } }
     if(!f.ok) (c._warn=c._warn||[]).push(`${m}: ${f.why}일 수 있어요. 아래 음원 확인에서 꼭 들어 보세요.`);
   }
   /* 가장 긴 구간이 가장 짧은 구간의 1.5배를 넘지 않게 */
@@ -3200,6 +3298,7 @@ async function startStudent(app){
   St=lsGet(KEY); if(St&&St.v!==APP) St=null; /* 질문 구성이 바뀐 이전 버전의 진행 기록은 버린다 */
   St=St||{v:APP,si:0,log:[],a:{},g:{lv:0,lf:0,sp:0,ps:0},plays:{},seed:Math.floor(Math.random()*1e9),sent:false};
   buildSteps();
+  if(C.sections.some(s=>isMidi(s.commons))){ app.innerHTML='<div class="card center"><p>음악을 준비하는 중… (잠시만요)</p></div>'; for(const s of C.sections) await prepareMidi(s); }
   renderStudentShell(app);
   if(P.get('test')){ const rb=document.createElement('button'); rb.type='button'; rb.className='btn ghost small'; rb.textContent='🔄 처음부터 하기 (테스트용)'; rb.style.cssText='position:fixed;right:8px;top:calc(var(--plh,0px) + 6px);z-index:9;opacity:.7'; rb.onclick=()=>{ if(!confirm('이 기기에 저장된 진행 상황을 지우고 처음부터 다시 할까요?')) return; save.off=true; lsDel(KEY); location.reload(); }; document.body.appendChild(rb); }
   examLock();
@@ -3574,16 +3673,16 @@ function runStep(){
   }
   Player.onDone=null;
   if(id==='s1'){
-    const perHint=C.sections.length>1?`<br><small>${C.sections.map(s=>s.m).join('·')} 부분마다 하나씩 골라 주세요. 위의 단추로 부분을 바꿀 수 있어요.</small>`:'';
+    const perHint=C.sections.length>1&&!C.one?`<br><small>${C.sections.map(s=>s.m).join('·')} 부분마다 하나씩 골라 주세요. 위의 단추로 부분을 바꿀 수 있어요.</small>`:C.one?`<br><small>${C.sections.map(s=>s.m).join('·')}을 모두 들은 느낌으로 하나만 골라 주세요.</small>`:'';
     Q(T('이 음악을 손으로 만질 수 있다면, 온도와 느낌이 어떨까요? 보기에서 고르거나 직접 써도 돼요.','이 음악을 손으로 만질 수 있다면, 온도와 느낌이 어떨까요? 떠오르는 대로 골라도, 직접 써도 좋아요.')+perHint,'Step 1');
-    askChoice(Object.assign({per:C.sections.map(s=>s.m),free:true},feelOpts('s1',S1_OPTS,S1_MORE),{easy:T('쉽게 물어볼게요. 이 음악이 하나의 물건이라면 차가울까요, 따뜻할까요? 만졌을 때 부드러울까요, 거칠까요?','이렇게 생각해 보세요. 이 음악이 하나의 물건이라면 차가울까요, 따뜻할까요? 만졌을 때 부드러울까요, 거칠까요?'),
+    askChoice(Object.assign({per:C.one?null:C.sections.map(s=>s.m),free:true},feelOpts('s1',S1_OPTS,S1_MORE),{easy:T('쉽게 물어볼게요. 이 음악이 하나의 물건이라면 차가울까요, 따뜻할까요? 만졌을 때 부드러울까요, 거칠까요?','이렇게 생각해 보세요. 이 음악이 하나의 물건이라면 차가울까요, 따뜻할까요? 만졌을 때 부드러울까요, 거칠까요?'),
       onDone:(t,mt)=>{ St.a.s1=t; if(mt&&mt.per) St.a.s1m=mt.per; me(t); say(ackFor('s1',t,mt&&mt.per)); next(); }}));
     return;
   }
   if(id==='s2'){
-    const perHint=C.sections.length>1?`<br><small>${C.sections.map(s=>s.m).join('·')} 부분마다 하나씩 골라 주세요.</small>`:'';
+    const perHint=C.sections.length>1&&!C.one?`<br><small>${C.sections.map(s=>s.m).join('·')} 부분마다 하나씩 골라 주세요.</small>`:'';
     Q(T('이 음악의 느낌을 한 단어로 정한다면 무엇일까요? 보기에서 고르거나 직접 써도 돼요.','이 음악의 느낌을 한 단어로 정한다면 무엇일까요? 편하게 골라 주세요.')+perHint,'Step 2');
-    askChoice(Object.assign({per:C.sections.map(s=>s.m),free:true},feelOpts('s2',S2_OPTS,S2_MORE),{easy:T('쉽게 물어볼게요. 이 음악을 들을 때 어떤 기분이 드나요? 그 기분을 한 단어로 말해 보세요.','이렇게 생각해 보세요. 이 음악을 들을 때 어떤 기분이 드나요? 그 기분을 한 단어로 말해 보세요.'),
+    askChoice(Object.assign({per:C.one?null:C.sections.map(s=>s.m),free:true},feelOpts('s2',S2_OPTS,S2_MORE),{easy:T('쉽게 물어볼게요. 이 음악을 들을 때 어떤 기분이 드나요? 그 기분을 한 단어로 말해 보세요.','이렇게 생각해 보세요. 이 음악을 들을 때 어떤 기분이 드나요? 그 기분을 한 단어로 말해 보세요.'),
       onDone:(t,mt)=>{ St.a.s2=t; if(mt&&mt.per) St.a.s2m=mt.per; me(t); say(ackFor('s2',t,mt&&mt.per)); next(); }}));
     return;
   }
@@ -3723,7 +3822,7 @@ function showPos(m,rel){
 function audioFor(s){
   if(Player.el[s.m]) return Player.el[s.m];
   const a=document.createElement('audio'); a.preload='auto'; a.setAttribute('playsinline','');
-  const list=srcList(s,true); let k=0;
+  const list=srcList(s); let k=0;
   a.src=list[0]||'';
   a.addEventListener('loadedmetadata',()=>setRange(s.m));
   a.addEventListener('error',()=>{
@@ -3741,7 +3840,7 @@ async function rescue(s,a){
     const tried=new Set([s.commons].concat(s.commons_alt||[]));
     for(const q of searchQueries(C,s).slice(0,3)){
       for(const pg of await commonsSearch(q)){
-        const n=pg.title.replace(/^File:/,'').replace(/ /g,'_'); if(tried.has(n)||isMidi(n)) continue; tried.add(n); if(!fitsCard(C,s,n,pg).ok) continue;
+        const n=pg.title.replace(/^File:/,'').replace(/ /g,'_'); if(tried.has(n)||isMidi(n)) continue; tried.add(n); if(!fitsCard(C,s,n,pg,true).ok) continue;
         const r=await probeAudio(commonsUrls(n),8000); if(r<0) continue;
         a.src=commonsUrls(n)[r]; a.load(); const cr=$('#player .credit'); if(cr) cr.textContent='음원: '+(plainMeta(pg,'Artist')||'작자 미상')+', '+(plainMeta(pg,'LicenseShortName')||'')+', Wikimedia Commons';
         toast('음원을 다시 준비했어요. ▶를 눌러 주세요.'); return;
@@ -4010,7 +4109,7 @@ const CARD_PROMPT=`너는 중·고등학교 음악 감상 활동 앱 '클라라'
 [할 일]
 1. 웹 검색으로 곡의 작곡가·정식 곡명·시대/장르·악기 편성·조성·박자·빠르기·형식을 확인한다. 가장 널리 알려진 표준 원곡 편성을 기준으로 한다.
 2. Wikimedia Commons에서 사람이 실제로 연주한 녹음 파일(ogg·oga·opus·mp3·wav·flac, 공개 도메인 또는 CC)을 찾는다. MIDI(.mid) 파일이나 MIDI로 만든 소리는 쓰지 않는다. 반드시 그 작곡가의 그 곡(같은 악장)을 원곡 편성으로 연주한 녹음이어야 한다. 이름이 같은 다른 작곡가의 곡(예: 베토벤 '비창' 소나타 ↔ 차이콥스키 '비창' 교향곡)이나 다른 악기 편곡은 쓰지 않는다. 파일 이름(File: 뒤)을 sections[].commons에, 다른 후보 2~4개를 commons_alt에 적고, credit에 연주자·라이선스·출처를 적는다. 찾지 못하면 그렇다고 말하고 카드를 만들지 않는다.
-3. 구간: 한 부분만 들려줄 때는 구간 1개, 1분 안팎(40~90초). 하이라이트는 '그 곡 하면 누구나 떠올리는 가장 유명한 주제(선율)가 나오는 부분'이다. 고른 녹음에서 그 주제가 몇 초에 나오는지 확실히 알 때만 start를 그 시각으로 적고, 확실하지 않으면 start 0(곡의 처음)으로 한다. 대부분의 곡은 유명한 주제가 처음에 나온다. 추측한 시각을 쓰지 않는다. 대비되는 부분을 비교할 때는 2~3개(㉠, ㉡, ㉢), 각 40~60초(40초보다 짧으면 안 된다), 가장 긴 구간이 가장 짧은 구간의 1.5배를 넘지 않게, start·end는 그 녹음 기준 초. 빠르기·조성뿐 아니라 협주곡이면 독주부와 합주부(투티)의 대비, 성악곡이면 독창과 합창의 대비처럼 구성이 다른 부분을 고르는 것도 고려한다.
+3. 구간: 한 부분만 들려줄 때는 구간 1개, 1분 안팎(40~90초). 하이라이트는 '그 곡 하면 누구나 떠올리는 가장 유명한 주제(선율)가 나오는 부분'이다. 고른 녹음에서 그 주제가 몇 초에 나오는지 확실히 알 때만 start를 그 시각으로 적고, 확실하지 않으면 start 0(곡의 처음)으로 한다. 대부분의 곡은 유명한 주제가 처음에 나온다. 추측한 시각을 쓰지 않는다. 대비되는 부분을 비교할 때는 2~3개(㉠, ㉡, ㉢), 각 40~60초(40초보다 짧으면 안 된다), 가장 긴 구간이 가장 짧은 구간의 1.5배를 넘지 않게, start·end는 그 녹음 기준 초. 각 구간의 mov에 그 구간의 악장 번호를 적는다(악장이 없는 곡이면 0). 앱은 녹음이 재생되지 않으면 같은 곡·같은 악장의 다른 녹음이나 MIDI로만 바꾸므로 mov가 정확해야 한다. 빠르기·조성뿐 아니라 협주곡이면 독주부와 합주부(투티)의 대비, 성악곡이면 독창과 합창의 대비처럼 구성이 다른 부분을 고르는 것도 고려한다.
 4. 정답: 문항과 보기는 앱에 고정되어 있다. 보기를 새로 만들지 말고, 아래 보기에서 그 구간에 가장 맞는 번호(1부터)를 key에 적는다. 모든 정답은 1번에서 확인한 사실과 그 구간의 실제 소리에 근거한다. 확실하지 않거나 이 곡에 맞지 않는 질문은 skip 배열에 넣는다(예: 조성이 뚜렷하지 않은 곡이면 "6-1").
 5. ex에 정답 해설을 1~2문장씩 적는다. 키는 "4", "5-1.㉠"처럼 질문 번호와 구간.
 6. about에 중학생이 읽을 곡 이야기를 2~3문장으로 적는다(언제, 누가, 왜 만들었는지, 재미있는 뒷이야기). 문항의 정답(빠르기·셈여림·박자·악기 등)은 쓰지 않는다.
@@ -4018,6 +4117,7 @@ const CARD_PROMPT=`너는 중·고등학교 음악 감상 활동 앱 '클라라'
 8. feel에 이 곡에 어울리는 '느낌 어휘'와 맞장구를 적는다. 객관적인 소리 질문(편성·빠르기·셈여림·박자·분위기·진행 방식 등)의 보기는 앱에 고정되어 있으니 절대 바꾸거나 꾸미지 않는다. 느낌을 묻는 단계에서만 변주한다.
    - s1: 촉감 표현 6~8개('○○처럼 ~하고 ~하다', 22자 이내). 이 곡의 결에 맞는 낯선 비유를 쓰되, 서로 반대되는 느낌(차가움·따뜻함, 가벼움·무거움, 매끈함·거침)이 고루 섞이게 해 학생을 한쪽으로 몰지 않는다.
    - s2: 느낌 낱말 6~8개(한 낱말, 8자 이내). 밝은 쪽·어두운 쪽·차분한 쪽·힘찬 쪽이 고루 섞이게 한다.
+   - feel_one: 구간이 2개 이상인데 구간끼리 분위기·느낌이 비슷해서 느낌을 따로 물으면 같은 답이 되풀이될 것 같으면 true, 느낌이 뚜렷이 달라 따로 물을 만하면 false.
    - react: 학생이 느낌을 고른 뒤 클라라가 할 맞장구. s1·s2·s3why·s8·color마다 2~3문장. {a} 자리에 학생이 고른 말이 들어간다(s3why·s8은 {a} 없이). 이 곡과 이어지는 짧고 다정한 말로 쓰고, 정답·소리 특징(빠르다, 세다 등)이나 '맞아요' 같은 판정은 쓰지 않는다.
 
 [고정 보기]
@@ -4027,10 +4127,11 @@ ${keyOptsText()}
 {"v":2,"id":"영문소문자-하이픈","blind":true,
  "info":{"composer":"","piece":"","composer_en":"Ludwig van Beethoven","work_en":"Piano Sonata No. 8 'Pathetique', Op. 13","ensemble_en":"solo piano","era":"","ensemble":"","key":"","meter_tempo":"","form":""},
  "credit":"음원: 연주자, 라이선스, Wikimedia Commons",
- "sections":[{"m":"㉠","commons":"File_name.ogg","commons_alt":[],"start":0,"end":40,"desc":"이 구간 설명(교사용)"},{"m":"㉡","commons":"File_name2.ogg","commons_alt":[],"start":0,"end":40,"desc":""}],
+ "sections":[{"m":"㉠","commons":"File_name.ogg","commons_alt":[],"mov":1,"start":0,"end":40,"desc":"이 구간 설명(교사용)"},{"m":"㉡","commons":"File_name2.ogg","commons_alt":[],"mov":3,"start":0,"end":40,"desc":""}],
  "key":{"4":1,"4-2":{"㉠":1,"㉡":1},"5-1":{"㉠":1,"㉡":3},"5-3":{"㉠":1,"㉡":1},"5-2":{"㉠":1,"㉡":6},"6-1":{"㉠":2,"㉡":2},"7":{"㉠":1,"㉡":2},"7-1":1},
  "about":"",
  "relisten":[{"m":"㉠","t":0,"tip":""}],
+ "feel_one":false,
  "feel":{"s1":["","",""],"s2":["","",""],"react":{"s1":["'{a}'… "],"s2":[""],"s3why":[""],"s8":[""],"color":[""]}},
  "ex":{"4":"","5-1.㉠":""},
  "skip":[]}`;
