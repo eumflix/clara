@@ -60,6 +60,10 @@ html{scroll-padding-bottom:var(--dockh,0px)}
 .final{max-width:100%}.final h3{margin:.2em 0 .5em}.final p{margin:.4em 0}.final ul{margin:.2em 0 .4em;padding-left:1.2em}.final .xp li{margin:.45em 0}
 .rv{border-top:1px solid var(--line);padding:10px 0}.rv .q{font-weight:600}
 ol.steps{padding-left:1.3em}ol.steps li{margin:.6em 0}
+.hubnav{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin:12px 0}
+.hb{display:flex;flex-direction:column;align-items:center;gap:4px;border:1px solid var(--line);background:var(--card);border-radius:14px;padding:16px 8px;font:inherit;font-weight:700;color:var(--ink);cursor:pointer}
+.hb span{font-size:1.6rem}.hb:hover{border-color:var(--acc);background:var(--acc2)}
+.backbar{margin:8px 0}ul.stat{padding-left:1.1em}ul.stat li{margin:.3em 0}
 .pulse{animation:pulse 1s ease-in-out 4}@keyframes pulse{50%{transform:scale(1.06);box-shadow:0 0 0 6px var(--acc2)}}
 .arow{border-top:1px solid var(--line);padding:8px 0}.arow input.sec-n{width:5.5em;display:inline-block;padding:6px}
 .cand{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:6px 0;font-size:.9rem}
@@ -2779,189 +2783,283 @@ document.addEventListener('DOMContentLoaded',async()=>{
    교사 설정 화면
    ========================================================= */
 function renderSetup(app){
-  document.title='음악감상멘토 클라라 — 선생님 설정';
+  document.title=ME?'클라라 — 내 페이지':'음악감상멘토 클라라 — 선생님 설정';
   const saved=lsGet('clara-setup')||{};
+  /* 카드 만들기(같은 탭)에서 돌아올 때: 개인 페이지(/me/)에서 떠났으면 그쪽으로 되돌린다 */
+  const wait0=lsGet('clara-wait');
+  if(!ME&&/^#card=/.test(location.hash)&&wait0&&/\/me\/$/.test(wait0.back||'')&&Date.now()-wait0.t<36e5){ location.replace(wait0.back+location.hash); return; }
+  const st={ok:saved.ok||'',warn:saved.warn||[]};
+  const cm0=saved.cm||'paste';
+  const back=`<p class="backbar"><button class="btn ghost small" type="button" data-go="hub">← 돌아가기</button></p>`;
+  const NAV=[['link-a','🔗','활동 링크'],['link-e','📝','평가용 링크'],['x','📖','해설 보기'],['form','📮','구글폼 등록']].concat(ME?[['live','📡','실시간 접속']]:[]);
+  const cfg=meCfg();
   app.innerHTML=`
-  <header class="top"><h1>🎹 음악감상멘토 클라라 <small>음악의 느낌을 천천히 함께 따라가봐요.</small></h1><p>선생님이 링크를 만들면, 학생은 로그인 없이 그 링크로 들어와 클라라와 대화하며 감상하고 제출합니다.</p>
-  <p class="hint">💡 중간에 새 탭이 열릴 수 있어요(구글폼·카드 만들기). 일이 끝나면 이 <b>클라라 탭</b>으로 돌아오세요. 입력한 내용은 자동으로 저장돼요.</p></header>
-  <p class="center"><button class="btn ghost small" id="resetSetup" type="button">🔄 처음부터 하기 (입력 지우기)</button></p>
-  <section class="card">
-    <h2>1. 제출함 연결 (구글폼)</h2>
-    <p class="hint">처음 한 번만 하면 됩니다.</p>
-    ${TEMPLATE_COPY_URL?`<ol class="steps"><li><a class="btn" id="mkCopy" href="${esc(TEMPLATE_COPY_URL)}" target="clara-form" rel="noopener">내 제출함 만들기</a><br><span class="hint">새 탭에서 [사본 만들기]를 누르세요.</span></li>
-      <li>새 폼이 열리면 <b>주소창의 주소를 복사</b>하고 이 탭으로 돌아오세요.<br><span class="hint">주소창 클릭 → Ctrl+C (휴대폰은 공유 → 링크 복사)</span></li>
-      <li><button class="btn" id="pasteF" type="button">복사한 주소 붙여넣기</button></li></ol>`:`<p class="hint">제출함 폼 주소를 붙여넣어 주세요. 직접 만든 폼이면 '미리 채워진 링크'를 붙여넣어 주세요.</p><p><button class="btn ghost small" id="pasteF" type="button">복사한 주소 붙여넣기</button></p>`}
-    <label class="lbl">내 폼 주소</label>
-    <input id="fUrl" type="url" placeholder="https://docs.google.com/forms/d/..." value="${esc(saved.f||'')}">
-    <p id="fMsg" class="hint"></p>
-  </section>
-  <section class="card">
-    <h2>2. 감상곡 카드</h2>
-    <label class="radio"><input type="radio" name="cm" value="lib" ${saved.cm!=='paste'?'checked':''}> 준비된 카드에서 고르기</label>
-    <select id="lib">${LIBRARY.map(l=>`<option value="${l.k}">${esc(l.name)}</option>`).join('')}</select>
-    <label class="radio"><input type="radio" name="cm" value="paste" ${saved.cm==='paste'?'checked':''}> 새 곡 카드 생성</label>
-    ${CARD_MAKER_URL?`<p><a class="btn" id="mkOpen" href="${esc(CARD_MAKER_URL)}" target="clara-maker">곡명 입력하기 (클로드 로그인 필수)</a> <button class="btn ghost" id="pasteC" type="button">📋 카드 붙여넣기</button></p><p class="hint">Claude에 로그인된 상태에서 열려요. 카드가 만들어지면 [카드 보내고 클라라로 돌아가기]를 누르세요. 이 탭으로 돌아왔는데 카드가 안 들어갔으면 [📋 카드 붙여넣기]를 누르세요.</p>`:''}
-    <details${CARD_MAKER_URL?'':' open'}><summary class="hint">카드를 직접 붙여넣기</summary>
-    <textarea id="cardIn" rows="5" placeholder='{"v":1,"id":"...", ...}'>${esc(saved.card||'')}</textarea>
-    <p><button class="btn ghost small" id="cpPrompt" type="button">카드 만들기 요청문 복사 (아무 AI에게 붙여넣기)</button> <button class="btn ghost small" id="chkA" type="button">음원 확인</button></p></details>
-    <p id="cMsg" class="hint"></p><div id="audioChk"></div>
-  </section>
-  <section class="card">
-    <h2>3. 활동 설정</h2>
-    <label class="lbl">제한 시간 (분, 0이면 제한 없음)</label>
-    <input id="tmin" type="number" min="0" max="120" value="${saved.t!=null?saved.t:25}">
-    <label class="lbl" for="xmode">활동 링크의 해설</label>
-    <select id="xmode"><option value="now">제출하면 바로 — 클라라가 학생이 쓴 내용을 정리하며 해설해 줘요</option><option value="l" ${saved.xmode==='l'?'selected':''}>선생님이 나중에 공개 — 해설 링크를 따로 나눠 줘요</option></select>
-    <p class="hint" id="xmodeH"></p>
-  </section>
-  <p class="center row"><button class="btn big" id="make" type="button">활동 링크 만들기</button><button class="btn big ghost" id="makeE" type="button">평가용 링크 만들기</button></p>
-  <p class="hint center">평가용 링크: 엄격한 기록(이탈하면 확인을 눌러야 계속, 붙여넣기·복사 막기, 자동 완성 끄기) · 차분한 말투 · 기본 표정만 · 해설 없음 · 학생의 선택에 반응하지 않음. 해설은 모두 끝난 뒤 해설 링크로 공개해요.</p>
-  <section class="card" id="out" hidden></section>`;
-  if(ME) meSetup(saved);
-  $('#resetSetup').onclick=()=>{ if(!confirm('입력한 폼 주소·카드·설정을 모두 지우고 처음부터 할까요?')) return; lsDel('clara-setup'); location.href=location.pathname; };
+  <header class="top"><h1>🎹 음악감상멘토 클라라 <small>음악의 느낌을 천천히 함께 따라가봐요.</small></h1></header>
+  <div class="view" id="v-card">
+    <section class="card">
+      <h2>감상곡 카드</h2>
+      <label class="radio"><input type="radio" name="cm" value="paste" ${cm0==='paste'?'checked':''}> 새 곡 카드 생성</label>
+      ${CARD_MAKER_URL?`<p class="row"><a class="btn" id="mkOpen" href="${esc(CARD_MAKER_URL)}">곡명 입력하기 (클로드 로그인 필수)</a><button class="btn ghost" id="pasteC" type="button">📋 카드 붙여넣기</button></p><p class="hint">이 탭에서 카드 만들기가 열려요. 카드가 만들어지면 [카드 보내고 클라라로 돌아가기]를 누르세요. 돌아왔는데 카드가 안 들어갔으면 [📋 카드 붙여넣기]를 누르세요.</p>`:''}
+      <details${CARD_MAKER_URL?'':' open'}><summary class="hint">카드를 직접 붙여넣기</summary>
+      <textarea id="cardIn" rows="5" placeholder='{"v":1,"id":"...", ...}'>${esc(saved.card||'')}</textarea>
+      <p><button class="btn ghost small" id="cpPrompt" type="button">카드 만들기 요청문 복사 (아무 AI에게 붙여넣기)</button></p></details>
+      <label class="radio"><input type="radio" name="cm" value="lib" ${cm0==='lib'?'checked':''}> 준비된 카드에서 고르기</label>
+      <select id="lib">${LIBRARY.map(l=>`<option value="${l.k}">${esc(l.name)}</option>`).join('')}</select>
+      <p id="cMsg" class="hint"></p>
+    </section>
+    <section class="card" id="chkSec">
+      <p class="row" style="justify-content:space-between"><b>음원 확인</b><button class="btn ghost small" id="chkA" type="button">다시 확인</button></p>
+      <p id="cName"></p><div id="chkMsg" class="hint">카드를 넣으면 바로 음원이 재생되는지 확인해요.</div><div id="chkWarn"></div><div id="audioChk"></div>
+    </section>
+    <p class="center"><button class="btn big" id="toHub" type="button" disabled>이 카드로 다음 →</button></p>
+    <p class="center"><button class="btn ghost small" id="resetSetup" type="button">🔄 처음부터 하기 (입력 지우기)</button></p>
+  </div>
+  <div class="view" id="v-hub" hidden>
+    <nav class="hubnav">${NAV.map(([k,i,t])=>`<button class="hb" type="button" data-go="${k}"><span>${i}</span>${t}</button>`).join('')}</nav>
+    <section class="card" id="hubCard"></section>
+  </div>
+  <div class="view" id="v-link" hidden>${back}
+    <section class="card">
+      <h2 id="lkT">활동 링크</h2><p class="hint" id="lkH"></p>
+      <label class="lbl">제한 시간 (분, 0이면 제한 없음)</label>
+      <input id="tmin" type="number" min="0" max="120" value="${saved.t!=null?saved.t:25}">
+      <div id="xmWrap"><label class="lbl" for="xmode">해설</label>
+      <select id="xmode"><option value="now">제출하면 바로 — 클라라가 학생이 쓴 내용을 정리하며 해설해 줘요</option><option value="l" ${saved.xmode==='l'?'selected':''}>선생님이 나중에 공개 — [해설 보기]의 해설 링크를 따로 나눠 줘요</option></select>
+      <p class="hint" id="xmodeH"></p></div>
+      <p class="center"><button class="btn big" id="make" type="button">링크 만들기</button></p>
+    </section>
+    <section class="card" id="out" hidden></section>
+  </div>
+  <div class="view" id="v-x" hidden>${back}<div id="xOut"></div></div>
+  <div class="view" id="v-form" hidden>${back}
+    <section class="card">
+      <h2>제출함 연결 (구글폼)</h2>
+      <p class="hint">처음 한 번만 하면 됩니다. 연결하지 않으면 링크는 미리보기용이 돼요(학생 답이 제출되지 않아요).</p>
+      ${TEMPLATE_COPY_URL?`<ol class="steps"><li><a class="btn" id="mkCopy" href="${esc(TEMPLATE_COPY_URL)}" target="clara-form" rel="noopener">내 제출함 만들기</a><br><span class="hint">새 탭에서 [사본 만들기]를 누르세요.</span></li>
+        <li>새 폼이 열리면 <b>주소창의 주소를 복사</b>하고 이 탭으로 돌아오세요.<br><span class="hint">주소창 클릭 → Ctrl+C (휴대폰은 공유 → 링크 복사)</span></li>
+        <li><button class="btn" id="pasteF" type="button">복사한 주소 붙여넣기</button></li></ol>`:`<p class="hint">제출함 폼 주소를 붙여넣어 주세요. 직접 만든 폼이면 '미리 채워진 링크'를 붙여넣어 주세요.</p><p><button class="btn ghost small" id="pasteF" type="button">복사한 주소 붙여넣기</button></p>`}
+      <label class="lbl">내 폼 주소</label>
+      <input id="fUrl" type="url" placeholder="https://docs.google.com/forms/d/..." value="${esc(saved.f||'')}">
+      <p id="fMsg" class="hint"></p>
+    </section>
+  </div>
+  ${ME?`<div class="view" id="v-live" hidden>${back}
+    <section class="card" id="liveSec"><h2>📡 실시간 접속</h2><p class="row"><select id="lvCard"></select><button class="btn ghost small" id="lvGo" type="button">보기</button><button class="btn ghost small" id="lvStop" type="button" hidden>멈추기</button></p><div id="liveBox" class="hint">${cfg.lvId?'곡을 고르고 [보기]를 누르세요.':'아래 [실시간 접속 설정]에 주소를 넣으면 쓸 수 있어요.'}</div></section>
+    <section class="card" id="meSec"><details${cfg.lvId?'':' open'}><summary><b>⚙️ 실시간 접속 설정</b> <span class="hint">이 기기에 저장돼요. 처음 한 번만</span></summary>
+      <label class="lbl" for="lvUrl">웹 앱 주소</label><input id="lvUrl" type="url" placeholder="https://script.google.com/macros/s/.../exec">
+      <label class="lbl" for="lvKey">조회 비밀번호 (앱스스크립트에 정한 것)</label><input id="lvKey" type="password" autocomplete="off">
+      <p class="row"><button class="btn ghost small" id="lvSave" type="button">저장하고 연결 확인</button></p><p class="hint" id="lvMsg"></p>
+      <details><summary class="hint">처음 설정 방법</summary><ol class="steps hint">
+        <li>새 구글 시트를 만들고 [확장 프로그램 → Apps Script]를 엽니다.</li>
+        <li><a href="https://github.com/eumflix/clara/blob/main/me/clara-live.gs" target="_blank" rel="noopener">clara-live.gs</a> 내용을 모두 복사해 붙여 넣고, 맨 위 <code>KEY</code>에 비밀번호를 정해 적은 뒤 저장합니다.</li>
+        <li>[배포 → 새 배포 → 웹 앱], 실행: 나, 액세스: 모든 사용자 → 배포 → 권한 허용.</li>
+        <li>나온 웹 앱 주소와 비밀번호를 위에 넣고 [저장하고 연결 확인]을 누릅니다.</li></ol></details></details></section>
+  </div>`:''}`;
+
+  /* ---------- 공통 상태 ---------- */
+  const cm=()=>(document.querySelector('input[name=cm]:checked')||{}).value||'paste';
+  const hs=s=>{ let h=5381; for(let i=0;i<s.length;i++) h=((h*33)^s.charCodeAt(i))>>>0; return h.toString(36); };
+  const sig=()=>cm()==='lib'?'lib:'+$('#lib').value:'c:'+hs($('#cardIn').value.replace(/\s+/g,''));
+  const persist=()=>lsSet('clara-setup',{f:$('#fUrl').value.trim(),cm:cm(),card:$('#cardIn').value,t:parseInt($('#tmin').value,10)||0,xmode:$('#xmode').value,ok:st.ok,warn:st.warn});
+  const cardName=()=>{ if(cm()==='lib') return ((LIBRARY.find(l=>l.k===$('#lib').value)||{}).name||'').replace(/^예시:\s*/,'');
+    const c=readCardBox(); if(!c) return ''; const i=c.info||{}; return [i.composer,i.piece].filter(Boolean).join(' · ')||c.id||''; };
+  const cardId=()=>cm()==='lib'?$('#lib').value:((readCardBox()||{}).id||'');
+  const base=location.href.split(/[?#]/)[0];
+
+  /* ---------- 화면 이동 (같은 탭) ---------- */
+  const VIEWS=['card','hub','link-a','link-e','x','form'].concat(ME?['live']:[]);
+  const routeOf=()=>{ const m=location.hash.match(/^#\/([\w-]+)/); return m?m[1]:'card'; };
+  const show=v=>{
+    if(!VIEWS.includes(v)) v='card';
+    if(!['card','form','live'].includes(v)&&!st.ok){ v='card'; history.replaceState(null,'','#/card'); }
+    document.querySelectorAll('#app .view').forEach(d=>d.hidden=true);
+    $('#'+(v.startsWith('link-')?'v-link':'v-'+v)).hidden=false;
+    if(v!=='live'&&liveWatch.iv){ clearInterval(liveWatch.iv); liveWatch.iv=0; if($('#lvStop')) $('#lvStop').hidden=true; }
+    if(v==='hub') drawHub();
+    if(v.startsWith('link-')) linkView(v==='link-e'?'e':'a');
+    if(v==='x') xView();
+    if(v==='live') liveView();
+    window.scrollTo(0,0);
+  };
+  const go=v=>{ history.pushState(null,'','#/'+v); show(v); };
+  app.addEventListener('click',e=>{ const b=e.target.closest('[data-go]'); if(!b||!app.contains(b)) return; e.preventDefault(); go(b.dataset.go); });
+  window.addEventListener('popstate',()=>{ if($('#v-card')) show(routeOf()); });
+
+  /* ---------- 1. 곡 카드 + 음원 확인 ---------- */
+  const setReady=on=>{ $('#toHub').disabled=!on; };
+  const doneCheck=(c,warn)=>{ st.ok=sig(); st.warn=(warn||[]).slice(); persist();
+    $('#chkMsg').innerHTML='<span class="ok">✓ 모든 부분의 음원이 재생되는 것을 확인했어요.</span>';
+    $('#chkWarn').innerHTML=st.warn.map(w=>`<p class="err">⚠ ${esc(w)}</p>`).join(''); setReady(true); };
+  const checkNow=async()=>{
+    const n=checkNow.n=(checkNow.n||0)+1, msg=$('#chkMsg'), say=m=>{ if(n===checkNow.n) msg.textContent=m; };
+    setReady(false); $('#chkWarn').innerHTML=''; $('#cName').innerHTML=cardName()?'<b>'+esc(cardName())+'</b>':'';
+    if(cm()==='lib'){
+      $('#audioChk').innerHTML=''; say('카드를 불러오는 중…');
+      let lc=null; try{ lc=await (await fetch('cards/'+encodeURIComponent($('#lib').value)+'.json',{cache:'no-cache'})).json(); }catch(e){}
+      if(n!==checkNow.n) return;
+      if(!lc){ msg.innerHTML='<span class="err">카드를 불러오지 못했어요. 인터넷 연결을 확인해 주세요.</span>'; return; }
+      const chk=await ensurePlayable(lc,false,say); if(n!==checkNow.n) return;
+      if(chk.bad.length){ msg.innerHTML=`<span class="err">${esc(chk.bad.join('·'))} 음원이 이 기기에서 재생되지 않아요. 인터넷 연결을 확인하거나 다른 카드를 골라 주세요.</span>`; return; }
+      doneCheck(chk.c,chk.c._warn); return;
+    }
+    const full=readCardBox();
+    if(!full){ $('#audioChk').innerHTML=''; msg.innerHTML=$('#cardIn').value.trim()?'<span class="err">카드를 읽을 수 없어요. Claude가 준 { 부터 } 까지를 그대로 붙여넣어 주세요.</span>':'카드를 넣으면 바로 음원이 재생되는지 확인해요.'; return; }
+    const er=checkCard(full,false);
+    if(er.length){ msg.innerHTML='<span class="err">카드에 고칠 곳이 있어요:</span><ul class="err">'+er.map(x=>`<li>${esc(x)}</li>`).join('')+'</ul>'; return; }
+    /* 학생이 처음 누르자마자 재생되도록 모든 부분이 실제로 재생되는지 확인하고, 안 되면 같은 곡·같은 악장의 다른 녹음(없으면 MIDI)으로 바꾼다 */
+    const chk=await ensurePlayable(full,true,say); if(n!==checkNow.n) return;
+    persist();
+    if(chk.bad.length){ msg.innerHTML=`<span class="err">${esc(chk.bad.join('·'))} 부분에서 재생되는 녹음을 찾지 못했어요. 아래에서 다른 녹음을 고르거나 구글 드라이브 녹음을 넣은 뒤 [다시 확인]을 눌러 주세요.</span>`; audioCheck(); return; }
+    doneCheck(chk.c,chk.c._warn); audioCheck();
+  };
+  const receiveCard=c=>{ $('#cardIn').value=JSON.stringify(c,null,1); document.querySelector('input[name=cm][value=paste]').checked=true; lsDel('clara-wait'); st.ok=''; persist();
+    history.replaceState(null,'','#/card'); show('card'); toast('카드를 받았어요. 음원을 확인할게요.'); checkNow(); };
+  $('#chkA').onclick=checkNow;
+  $('#toHub').onclick=async()=>{ if(sig()!==st.ok){ await checkNow(); if(sig()!==st.ok) return; } go('hub'); };
+  $('#resetSetup').onclick=()=>{ if(!confirm('입력한 폼 주소·카드·설정을 모두 지우고 처음부터 할까요?')) return; lsDel('clara-setup'); lsDel('clara-wait'); location.href=location.pathname; };
   $('#cpPrompt').onclick=()=>copyText(CARD_PROMPT,'요청문을 복사했어요. Claude에게 붙여넣고 곡명을 적어 보내세요.');
-  $('#fUrl').oninput=()=>{ const f=parseForm($('#fUrl').value); $('#fMsg').textContent=!$('#fUrl').value.trim()?'':!f?'폼 주소를 알아볼 수 없어요.':(f.entry||ENTRY_DEFAULT)?'연결할 수 있는 주소예요.':'이 주소만으로는 칸 번호를 알 수 없어요. 미리 채워진 링크를 붙여넣어 주세요.'; };
-  $('#fUrl').oninput();
-  $('#chkA').onclick=()=>audioCheck();
+  document.querySelectorAll('input[name=cm]').forEach(r=>r.addEventListener('change',()=>{ persist(); checkNow(); }));
+  $('#lib').addEventListener('change',()=>{ if(cm()==='lib'){ persist(); checkNow(); } });
+  $('#cardIn').addEventListener('input',()=>{ persist(); clearTimeout(checkNow.t); checkNow.t=setTimeout(()=>{ if(cm()==='paste'&&sig()!==st.ok) checkNow(); },1500); });
+
+  /* 카드 받기: ① 같은 탭으로 돌아올 때 #card= ② 클립보드(PC는 허용 후 자동, 아이폰은 한 번 탭) ③ 다른 탭에서 열렸으면 이 탭으로 넘김 */
   const hm=location.hash.match(/^#card=([A-Za-z0-9_-]+)/);
-  const receiveCard=c=>{ $('#cardIn').value=JSON.stringify(c,null,1); document.querySelector('input[name=cm][value=paste]').checked=true; $('#cardIn').closest('details').open=true; history.replaceState(null,'',location.pathname+location.search); persist(); toast('Claude가 만든 카드를 받았어요. 음원을 확인할게요.'); audioCheck(); $('#cMsg').scrollIntoView({block:'center'}); };
-  /* 카드 만들기에서 새 탭이 열려도, 이미 열린 클라라 설정 탭이 있으면 그쪽으로 카드를 넘기고 이 탭은 닫게 한다 */
   const bc=('BroadcastChannel' in window)?new BroadcastChannel('clara-setup'):null;
-  if(bc&&!hm) bc.onmessage=e=>{ const m=e.data||{}; if(m.t==='card'&&m.h) unpack(m.h).then(c=>{ renderSetup.cardWaiting=false; receiveCard(c); bc.postMessage({t:'ack'}); try{ makerWin&&makerWin.close(); }catch(x){} window.focus(); }).catch(()=>{}); };
-  if(hm){
-    const own=()=>unpack(hm[1]).then(receiveCard).catch(()=>toast('카드를 읽지 못했어요.'));
-    if(bc){ let acked=false; bc.onmessage=e=>{ if(e.data&&e.data.t==='ack') acked=true; }; bc.postMessage({t:'card',h:hm[1]});
-      setTimeout(()=>{ if(acked){ app.innerHTML='<section class="card"><h2>카드를 보냈어요</h2><p>이미 열려 있는 <b>클라라 설정 탭</b>으로 카드를 넘겼어요. 이 탭은 닫고 그 탭으로 돌아가세요.</p></section>'; try{ window.close(); }catch(e){} } else own(); },600); }
-    else own();
-  }
-  /* 카드 받기: ① 메이커 창이 직접 보내기(postMessage) ② 클립보드(PC는 허용 후 자동, 아이폰은 한 번 탭) ③ 새 탭(#card=, 위) */
-  let makerWin=null, lastClip='';
+  if(bc&&!hm) bc.onmessage=e=>{ const m=e.data||{}; if(m.t==='card'&&m.h) unpack(m.h).then(c=>{ receiveCard(c); bc.postMessage({t:'ack'}); window.focus(); }).catch(()=>{}); };
+  const waiting=()=>{ const w=lsGet('clara-wait'); return !!(w&&Date.now()-w.t<36e5); };
+  let lastClip='';
   const cardFromText=async t=>{ t=(t||'').trim(); const m=t.match(/#card=([A-Za-z0-9_-]+)/); if(m) return unpack(m[1]);
     const j=JSON.parse(t.replace(/^[^{]*/,'').replace(/[^}]*$/,'')); if(!j||!Array.isArray(j.sections)) throw 0; return j; };
-  const tryClip=async quiet=>{ try{ const t=await navigator.clipboard.readText(); if(quiet&&t===lastClip) return; const c=await cardFromText(t); lastClip=t; renderSetup.cardWaiting=false; $('#pasteC')&&$('#pasteC').classList.remove('pulse'); receiveCard(c); try{ makerWin&&makerWin.close(); }catch(e){} setTimeout(()=>toast('카드를 받았어요. 휴대폰에서는 카드 만들기 탭이 저절로 닫히지 않으니 탭 목록에서 닫아 주세요.'),2500); }
+  const tryClip=async quiet=>{ try{ const t=await navigator.clipboard.readText(); if(quiet&&t===lastClip) return; const c=await cardFromText(t); lastClip=t; $('#pasteC')&&$('#pasteC').classList.remove('pulse'); receiveCard(c); }
     catch(e){ if(!quiet){ if(e&&e.name==='NotAllowedError'){ $('#cardIn').closest('details').open=true; $('#cardIn').focus(); toast('아래 칸을 누르고 붙여넣기 해 주세요.'); } else toast('복사한 내용이 카드가 아니에요. 카드 만들기 화면에서 [카드 보내고 클라라로 돌아가기]를 눌러 주세요.'); } } };
   if($('#pasteC')) $('#pasteC').onclick=()=>tryClip(false);
-  if($('#mkOpen')) $('#mkOpen').onclick=e=>{ renderSetup.cardWaiting=true; document.querySelector('input[name=cm][value=paste]').checked=true; persist();
-    try{ const w=window.open(CARD_MAKER_URL,'clara-maker'); if(w){ makerWin=w; e.preventDefault(); } }catch(x){} };
+  if($('#mkOpen')) $('#mkOpen').onclick=e=>{ e.preventDefault(); document.querySelector('input[name=cm][value=paste]').checked=true; persist();
+    lsSet('clara-wait',{t:Date.now(),back:base}); location.href=CARD_MAKER_URL; };
   window.onmessage=e=>{ const d=e.data; if(!d||d.t!=='clara-card'||typeof d.h!=='string'||!$('#cardIn')) return;
-    unpack(d.h).then(c=>{ try{ e.source&&e.source.postMessage({t:'clara-ack'},e.origin||'*'); }catch(x){} renderSetup.cardWaiting=false; receiveCard(c); setTimeout(()=>{ try{ makerWin&&makerWin.close(); }catch(x){} },300); window.focus(); }).catch(()=>{}); };
-  const backHere=async()=>{ if(document.hidden||!renderSetup.cardWaiting||!$('#pasteC')) return;
+    unpack(d.h).then(c=>{ try{ e.source&&e.source.postMessage({t:'clara-ack'},e.origin||'*'); }catch(x){} receiveCard(c); window.focus(); }).catch(()=>{}); };
+  const backHere=async()=>{ if(document.hidden||!waiting()||!$('#pasteC')||$('#v-card').hidden) return;
     let ok=false; try{ ok=(await navigator.permissions.query({name:'clipboard-read'})).state==='granted'; }catch(e){}
-    if(ok){ await tryClip(true); if(!renderSetup.cardWaiting) return; }
+    if(ok){ await tryClip(true); if(!waiting()) return; }
     $('#pasteC').classList.remove('pulse'); void $('#pasteC').offsetWidth; $('#pasteC').classList.add('pulse'); $('#pasteC').scrollIntoView({block:'center',behavior:'smooth'}); };
-  document.addEventListener('visibilitychange',backHere); window.addEventListener('focus',backHere);
-  const pasteF=async()=>{
-    try{ const t=(await navigator.clipboard.readText()).trim(); if(!t||!parseForm(t)){ toast('복사한 내용이 폼 주소가 아니에요. 새 폼의 주소창 주소를 복사해 주세요.'); return; } $('#fUrl').value=t; $('#fUrl').oninput(); toast('폼 주소를 넣었어요.'); }
-    catch(e){ $('#fUrl').focus(); toast('아래 칸을 누르고 붙여넣기(Ctrl+V) 해 주세요.'); }
+  document.addEventListener('visibilitychange',backHere); window.addEventListener('focus',backHere); window.addEventListener('pageshow',e=>{ if(e.persisted) backHere(); });
+
+  /* ---------- 2. 허브 (버튼 배치는 늘 같다) ---------- */
+  const formOk=()=>{ const f=parseForm($('#fUrl').value.trim()); return !!(f&&(f.entry||ENTRY_DEFAULT)); };
+  const drawHub=()=>{ const c=cm()==='paste'?readCardBox():null, n=c&&c.sections?c.sections.length:0;
+    $('#hubCard').innerHTML=`<h2>지금 카드</h2><p><b>${esc(cardName()||'(이름 없음)')}</b>${n?` · ${n}부분`:''}</p>
+      <ul class="stat">
+        <li>${sig()===st.ok?'<span class="ok">✓</span> 음원 확인됨':'<span class="warn">!</span> 카드가 바뀌었어요. 링크를 만들 때 음원을 다시 확인해요.'}</li>
+        <li>${formOk()?'<span class="ok">✓</span> 제출함(구글폼) 연결됨':'<span class="warn">!</span> 제출함이 연결되지 않았어요. 지금 만드는 링크는 미리보기용이에요(학생 답이 제출되지 않아요).'}</li>
+        ${ME?`<li>${meCfg().lvId?'<span class="ok">✓</span> 실시간 접속 연결됨':'<span class="warn">!</span> 실시간 접속을 아직 설정하지 않았어요.'}</li>`:''}
+      </ul>
+      <p class="row"><button class="btn ghost small" type="button" data-go="card">곡 바꾸기</button>${c?'<button class="btn ghost small" id="dlC" type="button">학생용 카드 파일 받기</button>':''}</p>
+      ${c?'<p class="hint">학생용 카드 파일: 저장소의 <code>cards/</code> 폴더에 올리면 [준비된 카드]로 고를 수 있고 짧은 영구 링크가 돼요. 정답이 빠진 파일이라 공개돼도 안전해요(대신 제출 뒤 바로 해설은 나오지 않아요).</p>':''}`;
+    if($('#dlC')) $('#dlC').onclick=()=>{ const sc=studentCard(readCardBox()); delete sc.xk; const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([JSON.stringify(sc)],{type:'application/json'})); a.download=(sc.id||'card')+'.json'; document.body.appendChild(a); a.click(); a.remove(); };
   };
-  if($('#pasteF')) $('#pasteF').onclick=pasteF;
-  if($('#mkCopy')) $('#mkCopy').addEventListener('click',()=>{ renderSetup.waiting=true; });
-  document.addEventListener('visibilitychange',()=>{ if(!document.hidden&&renderSetup.waiting&&$('#pasteF')&&!parseForm($('#fUrl').value)){ $('#pasteF').classList.add('pulse'); $('#pasteF').scrollIntoView({block:'center',behavior:'smooth'}); toast('새 폼 주소를 복사했다면 [복사한 주소 붙여넣기]를 누르세요.'); } });
-  const persist=()=>{ const cmEl=document.querySelector('input[name=cm]:checked'); lsSet('clara-setup',{f:$('#fUrl').value.trim(),cm:cmEl?cmEl.value:'lib',card:$('#cardIn').value,t:parseInt($('#tmin').value,10)||0,xmode:$('#xmode').value}); };
-  ['fUrl','cardIn','tmin'].forEach(i=>$('#'+i).addEventListener('input',persist));
-  $('#xmode').addEventListener('change',persist);
-  const xmodeH=()=>{ $('#xmodeH').textContent=$('#xmode').value==='l'?'제출 뒤에는 학생 답과 감상만 정리해 보여 줘요. 모두 끝난 뒤 아래에 나오는 해설 링크를 주세요.':'제출하면 클라라가 학생의 답 옆에 정답과 풀이를 붙여 정리해 줘요.'; };
-  $('#xmode').addEventListener('change',xmodeH); xmodeH();
-  document.querySelectorAll('input[name=cm]').forEach(r=>r.addEventListener('change',persist));
-  const make=async mode=>{
-    const out=$('#out'); out.hidden=false;
-    const fRaw=$('#fUrl').value.trim(), f=parseForm(fRaw), cm=document.querySelector('input[name=cm]:checked').value, t=Math.max(0,Math.min(120,parseInt($('#tmin').value,10)||0));
+
+  /* ---------- 3-1. 링크 만들기 (활동용·평가용) ---------- */
+  let linkMode='a';
+  const xmodeH=()=>{ $('#xmodeH').textContent=$('#xmode').value==='l'?'제출 뒤에는 학생 답과 감상만 정리해 보여 줘요. 모두 끝난 뒤 [해설 보기]의 해설 링크를 주세요.':'제출하면 클라라가 학생의 답 옆에 정답과 풀이를 붙여 정리해 줘요.'; };
+  $('#xmode').addEventListener('change',()=>{ persist(); xmodeH(); }); xmodeH();
+  $('#tmin').addEventListener('input',persist);
+  const linkView=mode=>{ linkMode=mode; $('#out').hidden=true; $('#out').innerHTML='';
+    $('#lkT').textContent=mode==='e'?'평가용 링크':'활동 링크';
+    $('#lkH').textContent=mode==='e'?'엄격한 기록(이탈하면 확인을 눌러야 계속, 붙여넣기·복사 막기, 자동 완성 끄기) · 차분한 말투 · 기본 표정만 · 해설 없음 · 학생의 선택에 반응하지 않음. 해설은 모두 끝난 뒤 [해설 보기]의 해설 링크로 공개해요.':'클라라가 다정하게 이끌며 감상하는 수업용 링크예요.';
+    $('#xmWrap').hidden=mode==='e'; $('#make').textContent=(mode==='e'?'평가용':'활동')+' 링크 만들기'; };
+  const make=async()=>{
+    const mode=linkMode, out=$('#out'); out.hidden=false;
+    const f=parseForm($('#fUrl').value.trim()), t=Math.max(0,Math.min(120,parseInt($('#tmin').value,10)||0));
     const xmode=mode==='e'?'l':$('#xmode').value; persist();
     const p=new URLSearchParams();
-    let full=null;
-    const say=m=>{ out.innerHTML='<p class="hint">'+esc(m)+'</p>'; };
-    $('#make').disabled=$('#makeE').disabled=true;
-    let cardId=$('#lib').value;
+    $('#make').disabled=true;
     try{
-    if(cm==='lib'){
-      p.set('k',$('#lib').value);
-      let lc=null; try{ const r=await fetch('cards/'+encodeURIComponent($('#lib').value)+'.json',{cache:'no-cache'}); lc=await r.json(); }catch(e){}
-      if(lc){ cardId=lc.id||cardId; const chk=await ensurePlayable(lc,false,say); if(chk.bad.length){ out.innerHTML=`<p class="err">${esc(chk.bad.join('·'))} 음원이 이 기기에서 재생되지 않아요. 인터넷 연결을 확인하거나 다른 카드를 골라 주세요.</p>`; return; } }
-    }
-    else{
-      try{ full=JSON.parse($('#cardIn').value.replace(/^[^{]*/,'').replace(/[^}]*$/,'')); }catch(e){ out.innerHTML='<p class="err">카드를 읽을 수 없어요. Claude가 준 { 부터 } 까지를 그대로 붙여넣어 주세요.</p>'; return; }
-      const er=checkCard(full,false);
-      if(er.length){ out.innerHTML='<p class="err">카드에 고칠 곳이 있어요:</p><ul class="err">'+er.map(x=>`<li>${esc(x)}</li>`).join('')+'</ul>'; return; }
-      /* 학생이 처음 누르자마자 재생되도록, 링크를 만들기 전에 모든 구간이 실제로 재생되는지 확인하고 안 되면 다른 녹음으로 바꾼다 */
-      const chk=await ensurePlayable(full,true,say); full=chk.c;
-      if(chk.bad.length){ out.innerHTML=`<p class="err">${esc(chk.bad.join('·'))} 구간에서 재생되는 녹음을 찾지 못했어요. 위 [음원 확인]에서 다른 녹음을 골라 준 뒤 다시 눌러 주세요.</p>`; audioCheck(); return; }
-      let sc=studentCard(full);
-      if(xmode!=='l'&&checkCard(full,true).length===0) sc.xk=await seal(revealKey(full),full.id);
-      p.set('c',await pack(sc)); cardId=full.id;
-    }
-    } finally { $('#make').disabled=$('#makeE').disabled=false; }
+      if(sig()!==st.ok){ out.innerHTML='<p class="hint">카드가 바뀌어 음원을 다시 확인하는 중…</p>'; await checkNow(); if(sig()!==st.ok){ out.innerHTML='<p class="err">음원 확인을 마치지 못했어요. [곡 바꾸기]에서 음원 확인을 먼저 마쳐 주세요.</p><p><button class="btn ghost small" type="button" data-go="card">곡 카드로 가기</button></p>'; return; } }
+      if(cm()==='lib') p.set('k',$('#lib').value);
+      else{ const full=readCardBox(); let sc=studentCard(full);
+        if(xmode!=='l'&&checkCard(full,true).length===0) sc.xk=await seal(revealKey(full),full.id);
+        p.set('c',await pack(sc)); }
+    } finally { $('#make').disabled=false; }
     if(f){ p.set('f',f.id); const en=f.entry; if(en&&!(ENTRY_DEFAULT&&en.sid===ENTRY_DEFAULT.sid&&en.nm===ENTRY_DEFAULT.nm&&en.data===ENTRY_DEFAULT.data)) p.set('e',[en.sid,en.nm,en.data].join('.')); }
     if(t) p.set('t',t);
     if(mode==='e') p.set('m','e');
     if(xmode==='l') p.set('h','l');
     if(ME&&meCfg().lvId) p.set('lv',meCfg().lvId);
-    const base=location.href.split(/[?#]/)[0];
     const link=base+'?'+p.toString();
-    const ready=f&&(f.entry||ENTRY_DEFAULT);
-    let html='<p class="ok">✓ 모든 구간의 음원이 재생되는 것을 확인했어요.</p>'+((full&&full._warn)||[]).map(w=>`<p class="err">⚠ ${esc(w)}</p>`).join('');
-    html+=`<h2>${mode==='e'?'평가용 링크':'활동 링크'}</h2>
-      ${ready?'':'<p class="warn">제출함이 연결되지 않아 <b>미리보기용</b> 링크입니다. 학생 답이 제출되지 않아요.</p>'}
+    out.innerHTML=`<h2>${mode==='e'?'평가용 링크':'활동 링크'}</h2>
+      ${formOk()?'':'<p class="warn">제출함이 연결되지 않아 <b>미리보기용</b> 링크입니다. 학생 답이 제출되지 않아요. [구글폼 등록]에서 연결해 주세요.</p>'}
+      ${st.warn.map(w=>`<p class="err">⚠ ${esc(w)}</p>`).join('')}
       <textarea readonly rows="3" id="lnk">${esc(link)}</textarea>
-      <p class="row"><button class="btn" id="cpL" type="button">링크 복사</button><button class="btn" id="qrL" type="button">QR 코드</button><a class="btn ghost" id="opL" href="${esc(link+(link.includes('?')?'&':'?')+'test=1')}" target="clara-preview" rel="noopener">미리보기 (새 탭)</a></p>
+      <p class="row"><button class="btn" id="cpL" type="button">링크 복사</button><button class="btn" id="qrL" type="button">QR 코드</button><a class="btn ghost" id="opL" href="${esc(link+'&test=1')}" target="clara-preview" rel="noopener">미리보기 (새 탭)</a></p>
       <p class="hint" id="lnH">${link.length>300?'링크를 짧게 줄이는 중…':'링크 길이 '+link.length+'자'}</p>`;
-    if(full){
-      const fullOk=checkCard(full,true).length===0;
-      if(fullOk){
-        const x=base+'?x='+(await pack(revealKey(full)));
-        html+=`<h2>해설 공개 링크</h2><p class="hint">${xmode==='l'?'':'학생은 제출하면 바로 해설을 봐요. 이 링크는 다시 볼 때만 쓰세요. '}활동이 모두 끝난 뒤 학생에게 주세요. 학생이 같은 기기로 열면 자기 답과 해설을 비교해 볼 수 있어요.</p>
-          <textarea readonly rows="2" id="xl">${esc(x)}</textarea><p><button class="btn ghost" id="cpX" type="button">해설 링크 복사</button></p>`;
-      } else html+='<p class="hint">카드에 정답 번호(ans)가 없어 해설 링크는 만들지 않았어요.</p>';
-      html+=`<h2>채점</h2><p class="hint">${xmode==='l'?'학생 링크에는 정답이 들어가지 않아요.':'학생 링크의 정답은 제출 뒤에만 열리도록 섞어 두었어요.'} 채점하려면 아래 버튼으로 정답이 든 카드를 복사해 <a href="${esc(GRADER_URL)}" target="_blank" rel="noopener">클라라 채점실</a>의 [정답 카드]에 한 번 붙여 넣으세요. 제출함 응답 시트를 불러오면 바로 채점돼요.</p><p><button class="btn ghost" id="cpK" type="button">채점용 카드 복사</button></p>`;
-    }
-    if(full&&checkCard(full,false).length===0) html+=`<p class="row"><button class="btn ghost small" id="dlC" type="button">학생용 카드 파일 받기</button></p><p class="hint">저장소를 쓸 수 있다면 이 파일을 <code>cards/</code> 폴더에 올리고 [준비된 카드]로 고르면 짧은 영구 링크가 돼요. (정답이 빠진 파일이라 공개돼도 안전해요. 대신 이 방식으로는 제출 뒤 바로 해설이 나오지 않아요.)</p>`;
-    out.innerHTML=html;
-    if($('#cpK')) $('#cpK').onclick=()=>copyText(JSON.stringify(full),'채점용 카드를 복사했어요. 클라라 채점실의 [정답 카드]에 붙여 넣으세요.');
     let cur=link;
     $('#cpL').onclick=()=>copyText(cur,'학생 링크를 복사했어요.');
     $('#qrL').onclick=()=>openQrPopup(cur);
-    if($('#dlC')) $('#dlC').onclick=()=>{ const sc=studentCard(full); delete sc.xk; const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([JSON.stringify(sc)],{type:'application/json'})); a.download=(sc.id||'card')+'.json'; document.body.appendChild(a); a.click(); a.remove(); };
-    if(link.length>300) shortenUrl(link).then(sh=>{
+    if(link.length>300) shortenUrl(link).then(sh=>{ if(!$('#lnk')) return;
       if(sh){ cur=sh; $('#lnk').value=sh; $('#lnH').textContent='짧은 링크로 줄였어요 ('+sh.length+'자). 외부 단축 서비스를 쓰므로 오래 두고 쓸 곡은 저장소에 올려 주세요.'; }
-      else $('#lnH').textContent='링크 길이 '+link.length+'자 — 줄이지 못했어요. 길어서 QR이 촘촘하니 화면을 크게 띄우거나 게시판에 올려 주세요.';
-    });
-    if($('#cpX')) $('#cpX').onclick=()=>copyText($('#xl').value,'해설 링크를 복사했어요.');
-    if(ME) liveWatch(cardId);
+      else $('#lnH').textContent='링크 길이 '+link.length+'자 — 줄이지 못했어요. 길어서 QR이 촘촘하니 화면을 크게 띄우거나 게시판에 올려 주세요.'; });
+    if(ME){ const id=cardId(); if(id){ const c=meCfg(); c.cards=[id].concat((c.cards||[]).filter(x=>x!==id)).slice(0,10); lsSet('clara-me',c); } }
     out.scrollIntoView({behavior:'smooth'});
   };
-  $('#make').onclick=()=>make('a'); $('#makeE').onclick=()=>make('e');
-}
-/* ---------- 개인 페이지: 내 설정 · 실시간 현황 ---------- */
-function meSetup(saved){
-  document.title='클라라 — 내 페이지';
-  const cfg=meCfg(), fs=$('#fUrl').closest('section');
-  if(saved.cm==null){ const r=document.querySelector('input[name=cm][value=paste]'); if(r) r.checked=true; } /* 처음엔 새 곡 카드부터 */
-  const top=document.createElement('section'); top.className='card'; top.id='liveSec';
-  top.innerHTML=`<h2>📡 실시간 현황</h2><p class="row"><select id="lvCard"></select><button class="btn ghost small" id="lvGo" type="button">보기</button><button class="btn ghost small" id="lvStop" type="button" hidden>멈추기</button></p><div id="liveBox" class="hint">${cfg.lvId?'링크를 만들면 그 곡의 접속 현황이 여기에 보여요.':'아래 [내 설정]에서 실시간 접속 주소를 넣으면 쓸 수 있어요.'}</div>`;
-  const hdr=document.querySelector('#app header.top'); hdr.after(top);
-  const sec=document.createElement('section'); sec.className='card'; sec.id='meSec';
-  const need=!parseForm($('#fUrl').value)||!cfg.lvId;
-  sec.innerHTML=`<details${need?' open':''}><summary><b>⚙️ 내 설정</b> <span class="hint">이 기기에 저장돼요. 처음 한 번만</span></summary><div id="meForm"></div>
-    <h3>실시간 접속 (앱스스크립트)</h3>
-    <label class="lbl" for="lvUrl">웹 앱 주소</label><input id="lvUrl" type="url" placeholder="https://script.google.com/macros/s/.../exec">
-    <label class="lbl" for="lvKey">조회 비밀번호 (앱스스크립트에 정한 것)</label><input id="lvKey" type="password" autocomplete="off">
-    <p class="row"><button class="btn ghost small" id="lvSave" type="button">저장하고 연결 확인</button></p><p class="hint" id="lvMsg"></p>
-    <details><summary class="hint">처음 설정 방법</summary><ol class="steps hint">
-      <li>새 구글 시트를 만들고 [확장 프로그램 → Apps Script]를 엽니다.</li>
-      <li><a href="https://github.com/eumflix/clara/blob/main/me/clara-live.gs" target="_blank" rel="noopener">clara-live.gs</a> 내용을 모두 복사해 붙여 넣고, 맨 위 <code>KEY</code>에 비밀번호를 정해 적은 뒤 저장합니다.</li>
-      <li>[배포 → 새 배포 → 웹 앱], 실행: 나, 액세스: 모든 사용자 → 배포 → 권한 허용.</li>
-      <li>나온 웹 앱 주소와 비밀번호를 위에 넣고 [저장하고 연결 확인]을 누릅니다.</li></ol></details></details>`;
-  $('#app').appendChild(sec);
-  document.querySelectorAll('#app > section.card > h2').forEach(h=>{ h.textContent=h.textContent.replace(/^2\. /,'1. ').replace(/^3\. /,'2. '); });
-  const mf=$('#meForm'); [...fs.children].forEach(ch=>{ if(ch.tagName==='H2'){ const h=document.createElement('h3'); h.textContent='제출함 (구글폼)'; mf.appendChild(h); } else mf.appendChild(ch); }); fs.remove();
-  $('#lvUrl').value=cfg.lvUrl||''; $('#lvKey').value=cfg.key||'';
-  $('#lvSave').onclick=async()=>{ const u=$('#lvUrl').value.trim(), m=u.match(/script\.google\.com\/macros\/s\/([A-Za-z0-9_-]+)\/exec/);
-    if(!m){ $('#lvMsg').textContent='웹 앱 주소(…/exec)를 붙여 넣어 주세요.'; return; }
-    const c=Object.assign(meCfg(),{lvUrl:u,lvId:m[1],key:$('#lvKey').value}); lsSet('clara-me',c);
-    $('#lvMsg').textContent='확인하는 중…'; const r=await liveFetch('');
-    $('#lvMsg').textContent=r&&r.ok?'✓ 연결됐어요. 이제 만드는 링크에 실시간 접속 신호가 들어가요.':r&&r.err==='key'?'연결은 되지만 비밀번호가 맞지 않아요.':'연결하지 못했어요. 주소와 배포 설정(액세스: 모든 사용자)을 확인해 주세요.'; liveCards(); };
-  $('#lvGo').onclick=()=>liveWatch($('#lvCard').value);
-  $('#lvStop').onclick=()=>{ clearInterval(liveWatch.iv); liveWatch.iv=0; $('#lvStop').hidden=true; };
-  liveCards();
+  $('#make').onclick=make;
+
+  /* ---------- 3-2. 해설 보기 ---------- */
+  const xView=async()=>{ const box=$('#xOut');
+    if(cm()==='lib'){ box.innerHTML='<section class="card"><h2>해설</h2><p class="hint">준비된 카드에는 정답이 들어 있지 않아 해설이 없어요. 새 곡 카드를 만들면 해설과 채점을 쓸 수 있어요.</p></section>'; return; }
+    const full=readCardBox();
+    if(!full||checkCard(full,true).length){ box.innerHTML='<section class="card"><h2>해설</h2><p class="hint">카드에 정답 번호가 없어 해설을 만들 수 없어요.</p></section>'; return; }
+    const K=revealKey(full), x=base+'?x='+(await pack(K));
+    box.innerHTML=`<section class="card"><h2>해설 공개 링크</h2><p class="hint">활동이 모두 끝난 뒤 학생에게 주세요. 학생이 같은 기기로 열면 자기 답과 해설을 비교해 볼 수 있어요. 활동 링크를 '제출하면 바로'로 만들었으면 학생은 제출 뒤 바로 해설을 봐요.</p>
+      <textarea readonly rows="2" id="xl">${esc(x)}</textarea><p class="row"><button class="btn ghost" id="cpX" type="button">해설 링크 복사</button><button class="btn ghost" id="qrX" type="button">QR 코드</button></p><p class="hint" id="xlH"></p></section>
+      <section class="card"><h2>채점</h2><p class="hint">정답이 든 카드를 복사해 클라라 채점실의 [정답 카드]에 한 번 붙여 넣으세요. 제출함 응답 시트를 불러오면 바로 채점돼요.</p>
+      <p class="row"><button class="btn ghost" id="cpK" type="button">채점용 카드 복사</button><a class="btn ghost" href="${esc(GRADER_URL)}" target="_blank" rel="noopener">클라라 채점실 열기</a></p></section>
+      <div id="xPrev"></div>`;
+    let cur=x;
+    $('#cpX').onclick=()=>copyText(cur,'해설 링크를 복사했어요.'); $('#qrX').onclick=()=>openQrPopup(cur);
+    $('#cpK').onclick=()=>copyText(JSON.stringify(full),'채점용 카드를 복사했어요. 클라라 채점실의 [정답 카드]에 붙여 넣으세요.');
+    if(x.length>300) shortenUrl(x).then(sh=>{ if(sh&&$('#xl')){ cur=sh; $('#xl').value=sh; $('#xlH').textContent='짧은 링크로 줄였어요.'; } });
+    const t0=document.title; renderReveal($('#xPrev'),K); document.title=t0;
+    const pv=$('#xPrev'); const hd=pv.querySelector('header'); if(hd) hd.remove();
+    pv.querySelectorAll('.hint').forEach(h=>{ if(/내 답이 없어/.test(h.textContent)) h.remove(); });
+  };
+
+  /* ---------- 3-3. 구글폼 등록 ---------- */
+  $('#fUrl').oninput=()=>{ const f=parseForm($('#fUrl').value); $('#fMsg').textContent=!$('#fUrl').value.trim()?'':!f?'폼 주소를 알아볼 수 없어요.':(f.entry||ENTRY_DEFAULT)?'✓ 연결할 수 있는 주소예요. 이제 [← 돌아가기]를 누르세요.':'이 주소만으로는 칸 번호를 알 수 없어요. 미리 채워진 링크를 붙여넣어 주세요.'; persist(); };
+  $('#fMsg').textContent=''; { const f=parseForm($('#fUrl').value); if($('#fUrl').value.trim()) $('#fMsg').textContent=!f?'폼 주소를 알아볼 수 없어요.':(f.entry||ENTRY_DEFAULT)?'✓ 연결된 주소예요.':'이 주소만으로는 칸 번호를 알 수 없어요. 미리 채워진 링크를 붙여넣어 주세요.'; }
+  const pasteF=async()=>{
+    try{ const t=(await navigator.clipboard.readText()).trim(); if(!t||!parseForm(t)){ toast('복사한 내용이 폼 주소가 아니에요. 새 폼의 주소창 주소를 복사해 주세요.'); return; } $('#fUrl').value=t; $('#fUrl').oninput(); toast('폼 주소를 넣었어요.'); }
+    catch(e){ $('#fUrl').focus(); toast('아래 칸을 누르고 붙여넣기(Ctrl+V) 해 주세요.'); } };
+  if($('#pasteF')) $('#pasteF').onclick=pasteF;
+  let formWaiting=false;
+  if($('#mkCopy')) $('#mkCopy').addEventListener('click',()=>{ formWaiting=true; });
+  document.addEventListener('visibilitychange',()=>{ if(!document.hidden&&formWaiting&&!$('#v-form').hidden&&$('#pasteF')&&!parseForm($('#fUrl').value)){ $('#pasteF').classList.add('pulse'); $('#pasteF').scrollIntoView({block:'center',behavior:'smooth'}); toast('새 폼 주소를 복사했다면 [복사한 주소 붙여넣기]를 누르세요.'); } });
+
+  /* ---------- 3-4. 실시간 접속 (개인 페이지) ---------- */
+  const liveView=()=>{ liveCards(); const id=cardId(); if(id&&$('#lvCard')){ if(![...$('#lvCard').options].some(o=>o.value===id)) $('#lvCard').insertAdjacentHTML('beforeend',`<option value="${esc(id)}">${esc(id)}</option>`); $('#lvCard').value=id; }
+    if(meCfg().lvId) liveWatch($('#lvCard').value); };
+  if(ME){
+    $('#lvUrl').value=cfg.lvUrl||''; $('#lvKey').value=cfg.key||'';
+    $('#lvSave').onclick=async()=>{ const u=$('#lvUrl').value.trim(), m=u.match(/script\.google\.com\/macros\/s\/([A-Za-z0-9_-]+)\/exec/);
+      if(!m){ $('#lvMsg').textContent='웹 앱 주소(…/exec)를 붙여 넣어 주세요.'; return; }
+      const c=Object.assign(meCfg(),{lvUrl:u,lvId:m[1],key:$('#lvKey').value}); lsSet('clara-me',c);
+      $('#lvMsg').textContent='확인하는 중…'; const r=await liveFetch('');
+      $('#lvMsg').textContent=r&&r.ok?'✓ 연결됐어요. 이제 만드는 링크에 실시간 접속 신호가 들어가요.':r&&r.err==='key'?'연결은 되지만 비밀번호가 맞지 않아요.':'연결하지 못했어요. 주소와 배포 설정(액세스: 모든 사용자)을 확인해 주세요.'; liveCards(); };
+    $('#lvGo').onclick=()=>liveWatch($('#lvCard').value);
+    $('#lvStop').onclick=()=>{ clearInterval(liveWatch.iv); liveWatch.iv=0; $('#lvStop').hidden=true; };
+  }
+
+  /* ---------- 시작 ---------- */
+  if(hm){
+    history.replaceState(null,'','#/card'); show('card');
+    const own=()=>unpack(hm[1]).then(receiveCard).catch(()=>toast('카드를 읽지 못했어요.'));
+    if(bc&&!waiting()){ let acked=false; bc.onmessage=e=>{ if(e.data&&e.data.t==='ack') acked=true; }; bc.postMessage({t:'card',h:hm[1]});
+      setTimeout(()=>{ if(acked){ app.innerHTML='<section class="card"><h2>카드를 보냈어요</h2><p>이미 열려 있는 <b>클라라 설정 탭</b>으로 카드를 넘겼어요. 이 탭은 닫고 그 탭으로 돌아가세요.</p></section>'; try{ window.close(); }catch(e){} } else own(); },600); }
+    else own();
+    return;
+  }
+  show(routeOf());
+  $('#cName').innerHTML=cardName()?'<b>'+esc(cardName())+'</b>':'';
+  if(st.ok&&sig()===st.ok){ $('#chkMsg').innerHTML='<span class="ok">✓ 음원을 확인한 카드예요.</span>'; $('#chkWarn').innerHTML=st.warn.map(w=>`<p class="err">⚠ ${esc(w)}</p>`).join(''); setReady(true); }
+  else if(cm()==='lib'||readCardBox()) checkNow();
 }
 function liveCards(){ const sel=$('#lvCard'); if(!sel) return; const cs=meCfg().cards||[]; const cur=sel.value;
   sel.innerHTML='<option value="">모든 곡</option>'+cs.map(c=>`<option value="${esc(c)}">${esc(c)}</option>`).join(''); if(cur) sel.value=cur; }
