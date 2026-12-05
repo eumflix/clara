@@ -122,13 +122,15 @@ const QS={
  '4-1':{t:'독주와 합주',per:1,opt:1,opts:['독주 악기(또는 노래)가 앞에 나서고, 나머지는 조용히 받쳐 준다','모든 악기가 함께 힘 있게 연주한다 (합주)','독주와 합주가 번갈아 나온다']},
  '4-2':{t:'선율을 맡은 소리',per:1,opt:1,opts:['피아노','바이올린·첼로 같은 현악기','플루트·클라리넷·오보에 같은 목관악기','트럼펫·호른 같은 금관악기','사람의 목소리','가야금·대금·해금 같은 국악기','여러 악기가 번갈아 선율을 맡는다']},
  '5-1':{t:'빠르기',per:1,opts:['느리다','보통 빠르기다','빠르다','빠르기가 점점 바뀐다 (빨라지거나 느려진다)']},
- '5-3':{t:'박자',per:1,opt:1,opts:['둘(또는 넷)씩 묶인다 — 하나-둘, 하나-둘','셋씩 묶인다 — 하나-둘-셋 (왈츠처럼)','한 박이 셋으로 쪼개져 출렁인다 — 하나-둘-셋-넷-다섯-여섯 (뱃노래처럼)','박이 뚜렷하지 않다']},
+ '5-3':{t:'박자',per:1,opt:1,opts:['둘(또는 넷)씩 묶인다 — 쿵 짝, 쿵 짝','셋씩 묶인다 — 쿵 짝 짝, 쿵 짝 짝 (왈츠처럼)','한 박이 셋으로 쪼개져 출렁인다 — 쿵따따 쿵따따 (뱃노래처럼)','박이 뚜렷하지 않다 — 일정한 틀 없이 자유롭다']},
  '5-2':{t:'셈여림',per:1,opts:['처음부터 끝까지 대체로 여리다','처음부터 끝까지 대체로 세다','보통 세기로 고르게 이어진다','점점 세진다','점점 여려진다','여린 소리와 센 소리가 갑자기 바뀐다']},
  '6-1':{t:'바탕 분위기',per:1,opts:['밝고 안정된 바탕이다','어둡고 무거운 바탕이다','밝음과 어두움이 오간다','밝지도 어둡지도 않고 낯설게 떠 있다','국악이나 동양 음악처럼 들린다']},
- '7':{t:'진행 방식',per:1,opts:['같은 반주 무늬가 되풀이되고, 그 위로 선율이 흐른다','짧은 음 무리가 같은 모양으로 여러 번 되풀이된다','두 악기(또는 두 무리)가 선율을 주고받는다','같은 선율을 여러 성부가 차례로 따라 한다 (돌림노래처럼)','이 부분 안에서 처음 선율이 다른 선율 뒤에 다시 돌아온다','새로운 선율이 계속 이어지고 되풀이가 거의 없다']},
+ '6-3':{t:'짜임새',per:1,opts:['선율 하나만 들린다 (반주 없이 혼자)','선율 하나가 앞에 나서고, 화음·반주가 받쳐 준다','둘 이상의 선율이 동시에 얽혀 흐른다','선율보다 리듬이나 소리의 질감이 두드러진다']},
+ '7-2':{t:'선율의 움직임',per:1,opts:['가까운 음으로 계단처럼 부드럽게 이어진다','높은 음과 낮은 음 사이를 크게 뛰어 오간다','같은 음이 여러 번 되풀이된다','위로 올라가거나 아래로 내려가는 흐름이 뚜렷하다']},
+ '7':{t:'진행 방식',per:1,opts:['같은 반주 틀이 되풀이된다 (그 위로 선율이 얹힌다)','짧은 음 무리가 같은 모양으로 여러 번 되풀이된다','두 악기(또는 두 무리)가 선율을 주고받는다','같은 선율을 여러 성부가 차례로 따라 한다 (돌림노래처럼)','이 부분 안에서 처음 선율이 다른 선율 뒤에 다시 돌아온다','새로운 선율이 계속 이어지고 되풀이가 거의 없다']},
  '7-1':{t:'부분 비교',per:0,opt:1,multi:1,opts:['빠르기','소리 세기(셈여림)','밝기와 분위기','악기 소리(음색)','음의 높낮이(높은 음 ↔ 낮은 음)','연주하는 사람 수(혼자 ↔ 여럿)','리듬']}
 };
-const KEYS=['4','4-1','4-2','5-1','5-3','5-2','6-1','7','7-1'];
+const KEYS=['4','4-1','4-2','5-1','5-3','5-2','6-1','6-3','7-2','7','7-1'];
 const SERVER='Google Sheets';
 const use=n=>{ try{ return window.claude&&window.claude.use?Promise.resolve(window.claude.use(n)).catch(()=>null):Promise.resolve(null); }catch(e){ return Promise.resolve(null); } };
 const $=s=>document.querySelector(s);
@@ -174,12 +176,19 @@ const secMidi=x=>!!x&&(!!x.midi||/\.(mid|midi|kar)$/i.test(String(x.commons||'')
 function timbreOff(c,k,sec){ const any=(c.sections||[]).some(secMidi);
   if(k==='4') return any; if(k==='4-1'||k==='4-2') return secMidi(sec); if(k==='7-1') return any&&[4,6].includes(+((c.key||{})['7-1']));
   return false; }
-function qList(c){ const out=[], skip=new Set(c.skip||[]);
-  KEYS.forEach(k=>{ const d=QS[k]; if(skip.has(k)) return; if(d.opt&&(c.key||{})[k]==null) return; if(d.multi&&c.sections.length<2) return;
-    if(!d.per&&timbreOff(c,k)) return;
-    if(d.per&&c.sections.length>1) c.sections.forEach(s=>{ if(!timbreOff(c,k,s)) out.push({k,m:s.m,id:k+'.'+s.m}); });
-    else if(!(d.per&&timbreOff(c,k,c.sections[0]))) out.push({k,m:d.per?c.sections[0].m:'',id:k}); });
+/* 소리 질문은 한 카드에 10개 안팎(구간이 여럿이면 구간마다 센다): 앱과 같은 규칙으로 줄인다. 독주곡(편성 1·2번)은 '선율을 맡은 소리'도 뺀다 */
+const QMAX=10, QDROP=['4-1','4-2','5-3','7','7-2','6-3','5-2','5-1','6-1','7-1','4'];
+const soloCard=c=>{ const v=(c.key||{})['4']; return v===1||v===2; };
+function qInst(c,k){ const d=QS[k], out=[];
+  if(d.per&&c.sections.length>1) c.sections.forEach(s=>{ if(!timbreOff(c,k,s)) out.push({k,m:s.m,id:k+'.'+s.m}); });
+  else if(!(d.per&&timbreOff(c,k,c.sections[0]))) out.push({k,m:d.per?c.sections[0].m:'',id:k});
   return out; }
+function qList(c){ const skip=new Set(c.skip||[]);
+  let ks=KEYS.filter(k=>{ const d=QS[k]; if(skip.has(k)) return false; if(d.opt&&(c.key||{})[k]==null) return false; if(d.multi&&c.sections.length<2) return false;
+    if(k==='4-2'&&soloCard(c)) return false; if(!d.per&&timbreOff(c,k)) return false; return true; });
+  const n=()=>ks.reduce((t,k)=>t+qInst(c,k).length,0);
+  for(const k of QDROP){ if(n()<=QMAX) break; ks=ks.filter(x=>x!==k); }
+  return ks.flatMap(k=>qInst(c,k)); }
 const keyOf=(c,x)=>{ const v=(c.key||{})[x.k]; return (v&&typeof v==='object')?v[x.m]:v; };
 const ansText=(c,x)=>QS[x.k].opts[keyOf(c,x)-1]||'';
 function renderCards(){
@@ -316,9 +325,9 @@ function detail(s){
     ${s.chips.length?s.chips.map(x=>`<p><span class="chip ${x.lvl}${x.x?' x':''}">${esc(x.txt)}</span> <button class="btn ghost sm" type="button" data-clr="${esc(x.k)}">${x.x?'되돌리기':'오탐이라 지우기'}</button></p>`).join(''):'<p class="hint">남은 기록이 없어요.</p>'}
     ${sub?`<h2>소리 문항</h2>${ql.map(x=>{ const a=it[x.id], k=c?ansText(c,x):''; return `<div class="qa"><p><b>${esc((QS[x.k]||{}).t||x.k)}${x.m&&c&&c.sections.length>1?' · '+esc(x.m):''}</b></p><p>학생: ${esc(a||'(미응답)')} ${c?(a===k?'<span class="ok">✓</span>':'<span class="no">✗</span>'):''}</p>${c&&a!==k?`<p class="hint">정답: ${esc(k)}</p>`:''}</div>`; }).join('')}
     <h2>느낌과 서술</h2>
-    <div class="qa"><p><b>촉감 · 한 단어 · 색</b></p><p>${esc(sub.s1||'')} / ${esc(sub.s2||'')} / ${esc(it['6-2']||'')}</p></div>
+    <div class="qa"><p><b>촉감 · 한 단어 · 색</b></p><p>${esc(sub.s1||'')} / ${esc(sub.s2||'')} / ${esc(it['6-2']||'')}</p>${sub.cw?`<p class="txt">색을 고른 이유: ${esc(sub.cw)}</p>`:''}</div>
     <div class="qa"><p><b>가장 강한 순간과 그 이유</b> — ${esc(['부족','보통','충분'][s.ds.s3.lv])} <small class="hint">(${esc(s.ds.s3.by)})</small></p><p class="txt">${esc(sub.s3p||'')}\n${esc(sub.s3w||'(미응답)')}</p>${s.ds.s3.why?`<p class="hint">${esc(s.ds.s3.why)}</p>`:''}${lvSel('s3',s.ds.s3)}</div>
-    <div class="qa"><p><b>떠오른 장면</b> (${esc(sub.s8s||'')})</p><p class="txt">${esc(sub.s8||'(미응답)')}</p></div>
+    <div class="qa"><p><b>떠오른 장면</b>${sub.s8s?' ('+esc(sub.s8s)+')':''}</p><p class="txt">${esc(sub.s8||'(미응답)')}</p></div>
     <div class="qa"><p><b>나만의 감상평</b> — ${esc(['부족','보통','충분'][s.ds.s9.lv])} <small class="hint">(${esc(s.ds.s9.by)})</small></p><p class="txt">${sub.s9x?'(작성하지 않음)':esc(sub.s9||'(미응답)')}</p>${s.ds.s9.why?`<p class="hint">${esc(s.ds.s9.why)}</p>`:''}${lvSel('s9',s.ds.s9)}</div>`:''}
     <h2>학번·이름 고치기</h2><div class="row"><input type="text" id="fxS" value="${esc(s.sid)}" aria-label="학번"><input type="text" id="fxN" value="${esc(s.nm)}" aria-label="이름"><button class="btn ghost sm" id="fxB" type="button">고치기</button></div><p class="hint">원래 기록(${esc(s.osid)} ${esc((s.rs[0]||{}).nm||'')})은 그대로 두고 장부에만 바꿔 보여 줘요.</p>
     <h2>제출 기록 (${s.rs.length}건)</h2>
