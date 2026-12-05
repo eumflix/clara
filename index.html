@@ -2712,8 +2712,8 @@ const QS={
    opts:['처음부터 끝까지 대체로 여리다','처음부터 끝까지 대체로 세다','보통 세기로 고르게 이어진다','점점 세진다','점점 여려진다','여린 소리와 센 소리가 갑자기 바뀐다']},
  '6-1':{n:'Step 6',t:'바탕 분위기',per:1,graded:1,q:m=>`${m}의 바탕 분위기는 밝게 들리나요, 어둡게 들리나요?`,easy:'선율 하나 말고, 바탕에 깔린 소리 전체가 밝은 쪽인가요, 어두운 쪽인가요?',
    opts:['밝고 안정된 바탕이다','어둡고 무거운 바탕이다','밝음과 어두움이 오간다','밝지도 어둡지도 않고 낯설게 떠 있다','국악이나 동양 음악처럼 들린다']},
- '7':{n:'Step 7',t:'진행 방식',per:1,graded:1,q:m=>`${m}의 진행 방식에서 가장 두드러진 것은 무엇인가요?`,easy:'같은 모양이 되풀이되나요, 계속 새로운 것이 나오나요? 누가 누구와 주고받나요? 가장 귀에 띄는 것 하나를 골라요.',
-   opts:['같은 반주 무늬가 되풀이되고, 그 위로 선율이 흐른다','짧은 음 무리가 같은 모양으로 여러 번 되풀이된다','두 악기(또는 두 무리)가 선율을 주고받는다','같은 선율을 여러 성부가 차례로 따라 한다 (돌림노래처럼)','처음 선율이 다른 선율 뒤에 다시 돌아온다','새로운 선율이 계속 이어지고 되풀이가 거의 없다']},
+ '7':{n:'Step 7',t:'진행 방식',per:1,graded:1,q:m=>`${m==='이 음악'?'지금 들려준 부분':m}의 진행 방식에서 가장 두드러진 것은 무엇인가요?`,easy:'지금 들은 이 부분 안에서만 생각해요. 같은 모양이 되풀이되나요, 계속 새로운 것이 나오나요? 누가 누구와 주고받나요? 가장 귀에 띄는 것 하나를 골라요.',
+   opts:['같은 반주 무늬가 되풀이되고, 그 위로 선율이 흐른다','짧은 음 무리가 같은 모양으로 여러 번 되풀이된다','두 악기(또는 두 무리)가 선율을 주고받는다','같은 선율을 여러 성부가 차례로 따라 한다 (돌림노래처럼)','이 부분 안에서 처음 선율이 다른 선율 뒤에 다시 돌아온다','새로운 선율이 계속 이어지고 되풀이가 거의 없다']},
  '7-1':{n:'Step 7',t:'부분 비교',per:0,graded:1,opt:1,multi:1,note:'구간이 2개 이상이면 늘 적는다',q:(ms)=>`${ms.join('·')}을 나란히 놓고 들으면, 무엇이 가장 크게 달라지나요?`,easy:'부분을 번갈아 틀어 보세요. 바뀔 때 가장 먼저 귀에 띄는 차이 하나를 골라요.',
    opts:['빠르기','소리 세기(셈여림)','밝기와 분위기','악기 소리(음색)','음의 높낮이(높은 음 ↔ 낮은 음)','연주하는 사람 수(혼자 ↔ 여럿)','리듬']},
  '6-2':{n:'Step 8',t:'색',per:0,graded:0,free:1,color:1,q:()=>'이 음악을 하나의 색으로 칠한다면 어떤 색일까요?',easy:'',
@@ -2942,7 +2942,7 @@ function renderSetup(app){
   const cardFromText=async t=>{ t=(t||'').trim(); const m=t.match(/#card=([A-Za-z0-9_-]+)/); if(m) return unpack(m[1]);
     const j=JSON.parse(t.replace(/^[^{]*/,'').replace(/[^}]*$/,'')); if(!j||!Array.isArray(j.sections)) throw 0; return j; };
   const tryClip=async quiet=>{ try{ const t=await navigator.clipboard.readText(); if(quiet&&t===lastClip) return; const c=await cardFromText(t); lastClip=t; $('#pasteC')&&$('#pasteC').classList.remove('pulse'); receiveCard(c); }
-    catch(e){ if(!quiet){ if(e&&e.name==='NotAllowedError'){ $('#cardIn').closest('details').open=true; $('#cardIn').focus(); toast('아래 칸을 누르고 붙여넣기 해 주세요.'); } else toast('복사한 내용이 카드가 아니에요. 카드 만들기 화면에서 [카드 보내고 클라라로 돌아가기]를 눌러 주세요.'); } } };
+    catch(e){ if(!quiet){ if(e&&e.name==='NotAllowedError'){ $('#cardIn').closest('details').open=true; $('#cardIn').focus(); toast('아래 칸을 누르고 붙여넣기 해 주세요.'); } else toast('복사한 내용이 카드가 아니에요. 카드 만들기 화면에서 [다음]를 눌러 주세요.'); } } };
   if($('#pasteC')) $('#pasteC').onclick=()=>tryClip(false);
   /* 새 곡: 같은 탭에서 Claude 카드 만들기로 갔다가 카드를 들고 돌아온다(#card=) */
   $('#mkGo').onclick=()=>{ document.querySelector('input[name=cm][value=paste]').checked=true; persist(); lsSet('clara-wait',{t:Date.now(),back:base}); location.href=CARD_MAKER_URL; };
@@ -3635,7 +3635,7 @@ function vnPage(m,instant,cb){
   p.innerHTML=(m.label?`<span class="steptag">${esc(m.label)}</span>`:'')+m.html;
   b.appendChild(p);
   vnWrap(big);
-  if(instant||big){ b.scrollTop=big?0:b.scrollHeight; if(cb) cb(); } else typeIn(p,cb);
+  if(instant||big){ b.scrollTop=big?0:b.scrollHeight; vnGuard(); if(cb) cb(); } else typeIn(p,()=>{ vnGuard(); if(cb) cb(); });
   fitStage();
 }
 /* 얼굴은 상자 왼쪽 아래에 고정. 글 전체(타자 치기 전)로 높이를 재서, 얼굴 자리(맨 아래 왼쪽)만 떠 있는 빈 칸으로 비우고
@@ -3662,7 +3662,20 @@ function vnWrap(big){
   }
   if(b.scrollHeight>b.clientHeight+2){ z0.remove(); z.remove(); v.classList.remove('wrap'); }
 }
-addEventListener('resize',()=>{ clearTimeout(vnWrap.t); vnWrap.t=setTimeout(()=>vnWrap($('#vn')&&$('#vn').classList.contains('big')),150); });
+addEventListener('resize',()=>{ clearTimeout(vnWrap.t); vnWrap.t=setTimeout(()=>{ vnWrap($('#vn')&&$('#vn').classList.contains('big')); vnGuard(); },150); });
+/* 안전장치: 얼굴 자리를 비워 둔 줄 나눔이 실제 글자 배치와 어긋나 글이 얼굴 뒤로 들어가면(기기 글꼴·글자 크기가 달라 줄 수가 달라질 때),
+   글이 다 나온 뒤 한 번 다시 재고, 그래도 가려지면 얼굴 오른쪽에만 글을 놓는 기본 배치로 돌아간다. */
+function vnGuard(){
+  const v=$('#vn'), b=$('#vnbody'), sp=$('#sprite'); if(!v||!b||!sp||sp.hidden||!v.classList.contains('wrap')) return;
+  const hidden=()=>{ const s=sp.getBoundingClientRect(), w=document.createTreeWalker(b,NodeFilter.SHOW_TEXT); let n;
+    while(n=w.nextNode()){ if(!n.nodeValue.trim()) continue; const r=document.createRange(); r.selectNodeContents(n);
+      for(const q of r.getClientRects()) if(q.width>1&&q.left<s.right-2&&q.right>s.left+2&&q.top<s.bottom-2&&q.bottom>s.top+2) return true; }
+    return false; };
+  if(!hidden()) return;
+  vnWrap(false); if(!hidden()) return;
+  b.querySelectorAll('.fz0,.fz').forEach(e=>e.remove()); v.classList.remove('wrap');
+}
+if(document.fonts&&document.fonts.ready) document.fonts.ready.then(()=>{ const v=$('#vn'); if(v&&v.classList.contains('wrap')){ vnWrap(false); vnGuard(); } });
 function vnTap(){
   if(VN.skip){ VN.skip(); return; }
   if(VN.t){ clearTimeout(VN.t); VN.t=0; VN.busy=false; vnPump(); }
@@ -4234,7 +4247,7 @@ const CARD_PROMPT=`너는 중·고등학교 음악 감상 활동 앱 '클라라'
 1. 웹 검색으로 곡의 작곡가·정식 곡명·시대/장르·악기 편성·조성·박자·빠르기·형식을 확인한다. 가장 널리 알려진 표준 원곡 편성을 기준으로 한다.
 2. Wikimedia Commons에서 사람이 실제로 연주한 녹음 파일(ogg·oga·opus·mp3·wav·flac, 공개 도메인 또는 CC)을 찾는다. MIDI(.mid) 파일이나 MIDI로 만든 소리는 쓰지 않는다. 반드시 그 작곡가의 그 곡(같은 악장)을 원곡 편성으로 연주한 녹음이어야 한다. 이름이 같은 다른 작곡가의 곡(예: 베토벤 '비창' 소나타 ↔ 차이콥스키 '비창' 교향곡)이나 다른 악기 편곡은 쓰지 않는다. 파일 이름(File: 뒤)을 sections[].commons에, 다른 후보 2~4개를 commons_alt에 적고, credit에 연주자·라이선스·출처를 적는다. 찾지 못하면 그렇다고 말하고 카드를 만들지 않는다.
 3. 구간: 한 부분만 들려줄 때는 구간 1개, 1분 안팎(40~90초). 하이라이트는 '그 곡 하면 누구나 떠올리는 가장 유명한 주제(선율)가 나오는 부분'이다. 고른 녹음에서 그 주제가 몇 초에 나오는지 확실히 알 때만 start를 그 시각으로 적고, 확실하지 않으면 start 0(곡의 처음)으로 한다. 대부분의 곡은 유명한 주제가 처음에 나온다. 추측한 시각을 쓰지 않는다. 대비되는 부분을 비교할 때는 2~3개(㉠, ㉡, ㉢), 각 40~60초(40초보다 짧으면 안 된다), 가장 긴 구간이 가장 짧은 구간의 1.5배를 넘지 않게, start·end는 그 녹음 기준 초. 각 구간의 mov에 그 구간의 악장 번호를 적는다(악장이 없는 곡이면 0). 앱은 녹음이 재생되지 않으면 같은 곡·같은 악장의 다른 녹음이나 MIDI로만 바꾸므로 mov가 정확해야 한다. 빠르기·조성뿐 아니라 협주곡이면 독주부와 합주부(투티)의 대비, 성악곡이면 독창과 합창의 대비처럼 구성이 다른 부분을 고르는 것도 고려한다.
-4. 정답: 문항과 보기는 앱에 고정되어 있다. 보기를 새로 만들지 말고, 아래 보기에서 그 구간에 가장 맞는 번호(1부터)를 key에 적는다. 모든 정답은 1번에서 확인한 사실과 그 구간의 실제 소리에 근거한다. 확실하지 않거나 이 곡에 맞지 않는 질문은 skip 배열에 넣는다(예: 조성이 뚜렷하지 않은 곡이면 "6-1").
+4. 정답: 문항과 보기는 앱에 고정되어 있다. 보기를 새로 만들지 말고, 아래 보기에서 그 구간에 가장 맞는 번호(1부터)를 key에 적는다. 모든 정답은 1번에서 확인한 사실과 그 구간의 실제 소리에 근거한다. 확실하지 않거나 이 곡에 맞지 않는 질문은 skip 배열에 넣는다(예: 조성이 뚜렷하지 않은 곡이면 "6-1"). 소리 질문(특히 "7" 진행 방식)은 곡 전체가 아니라 학생이 실제로 듣는 그 구간 안에서 들리는 것만 기준으로 답한다.
 5. ex에 정답 해설을 1~2문장씩 적는다. 키는 "4", "5-1.㉠"처럼 질문 번호와 구간.
 6. about에 중학생이 읽을 곡 이야기를 2~3문장으로 적는다(언제, 누가, 왜 만들었는지, 재미있는 뒷이야기). 문항의 정답(빠르기·셈여림·박자·악기 등)은 쓰지 않는다.
 7. relisten에 활동을 마친 학생이 '다시 들어 볼 곳'을 2~3개 적는다. m은 구간, t는 그 구간 시작부터 센 초, tip은 무엇에 귀 기울일지 한 문장. 정답을 말하지 말고 들을 거리만 짚는다(좋은 예: "낮은 소리가 어떻게 움직이는지 따라가 보세요." 나쁜 예: "여기서 점점 세져요."). 시각이 확실하지 않으면 t는 0으로 한다.
