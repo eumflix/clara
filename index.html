@@ -155,6 +155,8 @@ body.vn #vn{z-index:7}
 body.vn #dock{bottom:calc(var(--boxh,0px) + 16px + env(safe-area-inset-bottom,0px));background:none;-webkit-backdrop-filter:none;backdrop-filter:none;border-top:0;padding:8px 14px 2px;max-height:calc(var(--vh,100vh) - var(--plh,0px) - var(--boxh,0px) - 24px)}
 body.vn #dock{display:flex;flex-direction:column}
 body.vn #dock>*{flex:0 0 auto;width:100%}
+#dock.held{visibility:hidden}
+#dock:not(.held){animation:dockin .25s ease-out}@keyframes dockin{from{opacity:0}to{opacity:1}}
 body.vn #dock .opts{flex:0 1 auto;min-height:0;max-height:min(290px,40vh);overflow:auto;padding:2px;-webkit-overflow-scrolling:touch}
 body.vn #vnbody{max-height:min(42vh,calc(var(--vh,100vh) - var(--plh,0px) - 210px))}
 body.vn #dock .link,body.vn #dock .hint{text-shadow:0 1px 3px rgba(0,0,0,.6)}
@@ -3643,7 +3645,7 @@ function vnShow(who,html,label){
   if(!$('#vnbody')) return;
   if(who==='me'){ VN.me=html; VN.q=[]; if(VN.skip) VN.skip(); return; } /* 학생이 답했으면 밀린 말은 건너뛴다(기록에는 남음) */
   const m={html,label,me:VN.me}; VN.me='';
-  if(VN.instant){ vnPage(m,true); return; }
+  if(VN.instant){ vnPage(m,true); dockSync(); return; }
   VN.q.push(m); vnPump();
 }
 /* 다음 말로 넘어가기 전 읽을 시간: 글자 수에 비례(1.8~6초). 상자를 누르면 바로 넘어간다 */
@@ -3651,7 +3653,7 @@ function readMs(html){ const n=String(html||'').replace(/<[^>]*>/g,'').replace(/
 function vnPump(){
   if(VN.busy||!VN.q.length) return;
   VN.busy=true; const m=VN.q.shift();
-  vnPage(m,false,()=>{ VN.t=setTimeout(()=>{ VN.t=0; VN.busy=false; vnPump(); },VN.q.length?readMs(m.html):0); });
+  vnPage(m,false,()=>{ VN.t=setTimeout(()=>{ VN.t=0; VN.busy=false; vnPump(); dockSync(); },VN.q.length?readMs(m.html):0); });
 }
 function vnPage(m,instant,cb){
   const b=$('#vnbody'); if(!b) return;
@@ -3705,7 +3707,7 @@ function vnGuard(){
 if(document.fonts&&document.fonts.ready) document.fonts.ready.then(()=>{ const v=$('#vn'); if(v&&v.classList.contains('wrap')){ vnWrap(false); vnGuard(); } });
 function vnTap(){
   if(VN.skip){ VN.skip(); return; }
-  if(VN.t){ clearTimeout(VN.t); VN.t=0; VN.busy=false; vnPump(); }
+  if(VN.t){ clearTimeout(VN.t); VN.t=0; VN.busy=false; vnPump(); dockSync(); }
 }
 function openLog(){
   const o=document.createElement('div'); o.id='logov';
@@ -3746,7 +3748,9 @@ function len(s){ return String(s||'').replace(/\s/g,'').length; }
 
 /* ---------- 입력 도크 ---------- */
 function fitDock(scroll){ const d=$('#dock'); if(!d) return; document.documentElement.style.setProperty('--dockh',(d.offsetHeight||0)+'px'); fitStage(); if(scroll){ const go=()=>{ const last=$('#chat')&&$('#chat').lastElementChild; if(last) last.scrollIntoView({block:'end'}); }; go(); requestAnimationFrame(()=>requestAnimationFrame(go)); } }
-function dock(html){ const d=$('#dock'); d.innerHTML=html; fitDock(true); if('ResizeObserver' in window&&dock.el!==d){ if(dock.ro) dock.ro.disconnect(); dock.ro=new ResizeObserver(()=>fitDock(false)); dock.ro.observe(d); dock.el=d; } return d; }
+/* 질문(클라라 말)이 다 나온 뒤에 보기·입력칸을 보여 준다: 말하는 중이면 숨겨 두었다가(자리는 그대로) 끝나면 나타낸다 */
+function dockSync(){ const d=$('#dock'); if(!d) return; const idle=!VN.busy&&!VN.q.length; d.classList.toggle('held',!idle); clearTimeout(dockSync.t); if(!idle) dockSync.t=setTimeout(()=>d.classList.remove('held'),20000); }
+function dock(html){ const d=$('#dock'); d.innerHTML=html; dockSync(); fitDock(true); if('ResizeObserver' in window&&dock.el!==d){ if(dock.ro) dock.ro.disconnect(); dock.ro=new ResizeObserver(()=>fitDock(false)); dock.ro.observe(d); dock.el=d; } return d; }
 function askText(opts){
   /* opts: {ph, min, rows, onDone(text), easy, extra, help[] (누르면 칸에 들어가는 도움 낱말), pre(text) (true면 처리 끝)} */
   const d=dock(`${opts.help?`<div class="helpw">${opts.help.map((w,i)=>`<button type="button" data-h="${i}">${esc(w)}</button>`).join('')}</div>`:''}<div class="inrow"><textarea id="ta" rows="${opts.rows||2}" placeholder="${esc(opts.ph||T('여기에 써 주세요','여기에 써 주세요'))}"></textarea><button class="btn send" id="sendT" type="button">보내기</button></div>
