@@ -2585,7 +2585,8 @@ function wantMov(c,s){ return (+s.mov||0)||movNum(s.work_en)||movNum(String(s.or
 function studentCard(c){
   const s={v:c.items?1:2,id:c.id,credit:c.credit,sections:c.sections.map(x=>{const o={m:x.m};['commons','src','start','end','mov'].forEach(k=>{if(x[k]!=null)o[k]=x[k];});return o;})};
   if(c.items) s.items=c.items.map(it=>{const o={id:it.id,step:it.step,q:it.q,opts:it.opts};if(it.sec)o.sec=it.sec;if(it.easy)o.easy=it.easy;return o;});
-  if(Array.isArray(c.skip)&&c.skip.length) s.skip=c.skip;
+  if(Array.isArray(c.skip)&&c.skip.length) s.skip=c.skip.slice();
+  if(timbreOff(c,'7-1')) s.skip=(s.skip||[]).concat('7-1'); /* 학생 카드에는 정답이 없으므로 여기서 미리 뺀다 */
   const w=QORDER.filter(k=>QS[k].opt&&c.key&&c.key[k]!=null&&!(c.skip||[]).includes(k)); if(w.length) s.with=w;
   if(c.moments) s.moments=c.moments;
   if(c.about) s.about=c.about;
@@ -2619,6 +2620,11 @@ function feelOpts(k,base,more){
   const all=f.concat(base,more).filter((x,i,a)=>a.indexOf(x)===i);
   return {opts:all.slice(0,8),more:all.slice(8,14)};
 }
+/* MIDI(컴퓨터 연주) 구간에서는 악기·음색을 묻지 않는다: 편성(4, 한 구간이라도 MIDI면), 독주와 합주·선율 악기(4-1·4-2, 그 구간), 부분 비교의 정답이 음색·연주 인원일 때(7-1) */
+const secMidi=x=>!!x&&(!!x.midi||/\.(mid|midi|kar)$/i.test(String(x.commons||'')));
+function timbreOff(c,k,sec){ const any=(c.sections||[]).some(secMidi);
+  if(k==='4') return any; if(k==='4-1'||k==='4-2') return secMidi(sec); if(k==='7-1') return any&&[4,6].includes(+((c.key||{})['7-1']));
+  return false; }
 /* 새 형식(v2) 카드의 소리 질문 목록: [{k:'5-1', m:'㉠', id:'5-1.㉠'}] */
 function qList(c){
   const out=[], skip=new Set(c.skip||[]);
@@ -2626,8 +2632,9 @@ function qList(c){
     /* 골라 쓰는 질문(협주곡의 독주·합주 등)은 카드에 정답이 있거나 학생 카드에 with로 표시된 때만 */
     if(d.opt&&!((c.key&&c.key[k]!=null)||(c.with||[]).includes(k))) return;
     if(d.multi&&c.sections.length<2) return;
-    if(d.per&&c.sections.length>1) c.sections.forEach(s=>out.push({k,m:s.m,id:k+'.'+s.m}));
-    else out.push({k,m:d.per?c.sections[0].m:'',id:k}); });
+    if(!d.per&&timbreOff(c,k)) return;
+    if(d.per&&c.sections.length>1) c.sections.forEach(s=>{ if(!timbreOff(c,k,s)) out.push({k,m:s.m,id:k+'.'+s.m}); });
+    else if(!(d.per&&timbreOff(c,k,c.sections[0]))) out.push({k,m:d.per?c.sections[0].m:'',id:k}); });
   return out;
 }
 function qText(x,c){ const d=QS[x.k]; c=c||C; return d.multi?d.q(c.sections.map(s=>s.m)):d.per?d.q(c.sections.length>1?x.m:'이 음악'):d.q(); }
@@ -2635,7 +2642,7 @@ function keyOf(c,x){ const v=(c.key||{})[x.k]; return (v&&typeof v==='object')?v
 function revealKey(c){
   if(c.items) return {id:c.id,info:c.info||null,sections:c.sections.map(x=>({m:x.m,desc:x.desc||''})),
     items:c.items.map(it=>({id:it.id,step:it.step,sec:it.sec||'',q:it.q,a:it.opts[it.ans],ex:it.ex||''}))};
-  return {v:2,id:c.id,info:c.info||null,about:c.about||'',sections:c.sections.map(x=>({m:x.m,desc:x.desc||''})),skip:c.skip||[],key:c.key||{},ex:c.ex||{}};
+  return {v:2,id:c.id,info:c.info||null,about:c.about||'',sections:c.sections.map(x=>{ const o={m:x.m,desc:x.desc||''}; if(secMidi(x)) o.midi=1; return o; }),skip:c.skip||[],key:c.key||{},ex:c.ex||{}};
 }
 function checkCard(c,needAns){
   const err=[];
@@ -3240,6 +3247,7 @@ async function ensurePlayable(c,canFix,msg){
       if(await rerollSection(i,null)){ const L=rerollSection.last; if(L) (c._warn=c._warn||[]).push(`${m}: 처음 녹음이 ${f.why}이라 ${L.midi?'같은 곡·같은 악장의 MIDI(컴퓨터 연주)':'같은 곡·같은 악장의 다른 녹음'}(${L.name})으로 바꿨어요.`); c=readCardBox()||c; try{ pg=(await commonsInfo([c.sections[i].commons]))[0]; }catch(e){} f=fitsCard(c,c.sections[i],c.sections[i].commons,pg); } }
     if(!f.ok) (c._warn=c._warn||[]).push(`${m}: ${f.why}일 수 있어요. 아래 음원 확인에서 꼭 들어 보세요.`);
   }
+  { const ms=c.sections.filter(secMidi).map(x=>x.m); if(ms.length) (c._warn=c._warn||[]).push(`${ms.join('·')}은 MIDI(컴퓨터 연주)라서 악기·음색을 묻는 문항(편성${ms.length?', 그 부분의 독주와 합주·선율을 맡은 소리':''}${timbreOff(c,'7-1')?', 부분 비교':''})은 빼고 내요. 채점실도 같은 기준으로 채점해요.`); }
   /* 가장 긴 구간이 가장 짧은 구간의 1.5배를 넘지 않게 */
   if(c.sections.length>1&&!bad.length){
     const len=x=>(x.end!=null?+x.end:((c._dur||{})[x.m]||0))-(+x.start||0), mn=Math.min(...c.sections.map(len)), cap=Math.floor(mn*MAX_RATIO);
