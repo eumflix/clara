@@ -186,6 +186,16 @@ body.vn .prow{padding:0 10px 0 2px;border-radius:10px}
 body.vn .prow .pbtn{padding:3px 8px}
 body.vn .seek{height:20px}
 body.vn .credit{margin-top:2px}
+/* 이전 답 표시 · 뒤로가기 · 최종 정리 전체 화면 */
+.backq{margin-right:auto}
+.opt.sel,body.vn #dock .opt.sel{border-color:var(--acc);background:var(--acc2);box-shadow:0 0 0 2px rgba(107,79,196,.35)}
+.opt .prevtag{font-size:.8rem;font-weight:700;color:var(--ok);margin-left:6px}
+#finalView{position:fixed;left:0;right:0;top:var(--plh,0px);bottom:0;z-index:12;background:var(--bg);overflow:auto;-webkit-overflow-scrolling:touch;padding:16px 14px calc(32px + env(safe-area-inset-bottom,0px))}
+#finalView[hidden]{display:none}
+#finalView .fv-in{max-width:720px;margin:0 auto}
+#finalView .fv-card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px 16px;margin:12px 0}
+body.done #stage,body.done #sprite,body.done #board,body.done #vn,body.done #dock{display:none}
+body.done #player{z-index:15;background:var(--bg);border-bottom:1px solid var(--line);-webkit-backdrop-filter:none;backdrop-filter:none}
 </style>
 </head>
 <body>
@@ -3462,7 +3472,7 @@ async function startStudent(app){
   buildSteps();
   if(C.sections.some(s=>isMidi(s.commons))){ app.innerHTML='<div class="card center"><p>음악을 준비하는 중… (잠시만요)</p></div>'; for(const s of C.sections) await prepareMidi(s); }
   renderStudentShell(app);
-  if(P.get('test')){ const rb=document.createElement('button'); rb.type='button'; rb.className='btn ghost small'; rb.textContent='🔄 처음부터 하기 (테스트용)'; rb.style.cssText='position:fixed;left:8px;top:calc(var(--plh,0px) + 6px);z-index:9;opacity:.7'; rb.onclick=()=>{ if(!confirm('이 기기에 저장된 진행 상황을 지우고 처음부터 다시 할까요?')) return; save.off=true; lsDel(KEY); location.reload(); }; document.body.appendChild(rb); }
+  if(P.get('test')){ const rb=document.createElement('button'); rb.type='button'; rb.className='btn ghost small'; rb.textContent='🔄 처음부터 하기 (테스트용)'; rb.style.cssText='position:fixed;left:8px;top:calc(var(--plh,0px) + 6px);z-index:16;opacity:.7'; rb.onclick=()=>{ if(!confirm('이 기기에 저장된 진행 상황을 지우고 처음부터 다시 할까요?')) return; save.off=true; lsDel(KEY); location.reload(); }; document.body.appendChild(rb); }
   examLock();
   if(St.si>0){ replayLog(); guardStart(); timerStart(); liveStart(); }
   runStep();
@@ -3472,7 +3482,7 @@ function save(){ if(save.off) return; lsSet(KEY,St); if(St.a&&St.a.sid) lsSet(HK
 const HK=sid=>'clara-h-'+C.id+'-'+sid;
 function histJoin(sid){
   const h=lsGet(HK(sid));
-  if(h&&h.g) ['lv','lf','sp','ps','ab'].forEach(k=>{ St.g[k]=Math.max(St.g[k]||0,h.g[k]||0); });
+  if(h&&h.g) ['lv','lf','sp','ps','ab','sh'].forEach(k=>{ St.g[k]=Math.max(St.g[k]||0,h.g[k]||0); });
   St.hn=(h&&h.n||0)+1; St.g.rs=St.hn-1; St.tf=(h&&h.tf)||St.t0;
   try{ for(let i=0;i<localStorage.length;i++){ const k=localStorage.key(i); if(k&&k.startsWith('clara-h-'+C.id+'-')&&k!==HK(sid)){ const o=lsGet(k); if(o&&!o.sent) St.g.pk=1; } } }catch(e){}
 }
@@ -3518,7 +3528,8 @@ function renderStudentShell(app){
   <div id="timer" hidden></div>
   <main id="chat" hidden></main>
   <section id="vn" aria-live="polite"><div id="vnname">클라라</div><button id="sndbtn" type="button" aria-label="말소리 켜고 끄기"></button><button id="logbtn" type="button">📜 기록</button><div id="vnbody"></div></section>
-  <div id="dock"></div>`;
+  <div id="dock"></div>
+  <div id="finalView" hidden></div>`;
   $('#vnbody').addEventListener('click',vnTap);
   $('#logbtn').onclick=openLog;
   Voice.btn(); $('#sndbtn').onclick=()=>Voice.toggle();
@@ -3730,6 +3741,14 @@ function say(html,label,keep){ if(!html) return; addMsg('clara',html,{label}); i
 function me(text){ addMsg('me',esc(text)); St.log.push({w:'m',h:esc(text)}); save(); }
 function replayLog(){ VN.instant=true; St.log.forEach(m=>addMsg(m.w==='c'?'clara':'me',m.h,{label:m.l})); VN.instant=false; renderPlayer(); }
 function next(){ const id=STEPS[St.si]; if(id&&St.qs){ St.qt=St.qt||{}; St.qt[id]=Math.round((St.qt[id]||0)+(Date.now()-St.qs)/1000); } St.qs=Date.now(); St.si++; save(); runStep(); }
+function vnClear(){ if(VN.skip) VN.skip(); if(VN.t){ clearTimeout(VN.t); VN.t=0; } VN.q=[]; VN.busy=false; VN.me=''; }
+function canBack(){ const id=STEPS[St.si], s1=STEPS.indexOf('s1'); return s1>=0&&St.si>s1&&id&&id!=='done'; }
+function prev(){
+  if(!canBack()) return;
+  Rhythm.stop(); vnClear();
+  const id=STEPS[St.si]; if(id&&St.qs){ St.qt=St.qt||{}; St.qt[id]=Math.round((St.qt[id]||0)+(Date.now()-St.qs)/1000); }
+  St.qs=Date.now(); St.si--; St.asked=-1; save(); runStep();
+}
 function ack(q){ if(EXAM) return ''; const L=EXAM?ACK:(q?ACK_Q:ACK_A); return L[(St.si+St.seed)%L.length]; }
 /* 활동판 맞장구: 학생이 고른 말을 받아서 단계마다 다르게 반응한다. 문제 단계는 어떤 답이든 같은 결의 말. */
 const ACK_H={
@@ -3761,22 +3780,36 @@ function fitDock(scroll){ const d=$('#dock'); if(!d) return; document.documentEl
 function dockSync(){ const d=$('#dock'); if(!d) return; const idle=!VN.busy&&!VN.q.length; d.classList.toggle('held',!idle); clearTimeout(dockSync.t); if(!idle) dockSync.t=setTimeout(()=>d.classList.remove('held'),20000); }
 function dock(html){ const d=$('#dock'); d.innerHTML=html; dockSync(); fitDock(true); if('ResizeObserver' in window&&dock.el!==d){ if(dock.ro) dock.ro.disconnect(); dock.ro=new ResizeObserver(()=>fitDock(false)); dock.ro.observe(d); dock.el=d; } return d; }
 function askText(opts){
-  /* opts: {ph, min, rows, onDone(text), easy, extra, help[] (누르면 칸에 들어가는 도움 낱말), pre(text) (true면 처리 끝)} */
+  /* opts: {ph, min, rows, val, onDone(text), easy, extra, help[] (누르면 칸에 들어가는 도움 낱말), pre(text) (true면 처리 끝)} */
+  const back=canBack()?'<button class="link backq" id="backB" type="button">← 이전 질문</button>':'';
   const d=dock(`${opts.help?`<div class="helpw">${opts.help.map((w,i)=>`<button type="button" data-h="${i}">${esc(w)}</button>`).join('')}</div>`:''}<div class="inrow"><textarea id="ta" rows="${opts.rows||2}" placeholder="${esc(opts.ph||T('여기에 써 주세요','여기에 써 주세요'))}"></textarea><button class="btn send" id="sendT" type="button">보내기</button></div>
-    <div class="row sm">${opts.easy?'<button class="link" id="easyB" type="button">잘 모르겠어요</button>':''}${opts.extra||''}</div>`);
-  const ta=$('#ta',d);
+    <div class="row sm">${back}${opts.easy?'<button class="link" id="easyB" type="button">잘 모르겠어요</button>':''}${opts.extra||''}</div>`);
+  const ta=$('#ta',d), sb=$('#sendT',d);
+  if(opts.val) ta.value=opts.val;
   wireTa(ta);
+  let shortAsked=false;
+  ta.addEventListener('input',()=>{ if(shortAsked&&(!opts.min||len(ta.value.trim())>=opts.min)) sb.textContent='보내기'; });
   const send=()=>{
     const v=ta.value.trim();
     if(!v||!meaningful(v)){ say(T('답이 비어 있어요. 떠오르는 대로 직접 적어 주세요.','답이 비어 있어요. 떠오르는 대로 편하게 적어 주세요.')); ta.focus(); return; }
     if(opts.pre&&opts.pre(v)) return;
-    if(opts.min&&len(v)<opts.min){ say(T(`조금만 더 자세히 적어 주세요. (${opts.min}글자 이상)`,`조금만 더 자세히 적어 주세요. (${opts.min}글자 이상) 천천히 해도 괜찮아요.`)); ta.focus(); return; }
+    if(opts.min&&len(v)<opts.min){
+      if(!shortAsked){
+        shortAsked=true;
+        sb.textContent='이대로 보내기';
+        say(T('조금 더 길게 써 보면 어떨까요? 그대로 보내려면 한 번 더 눌러 주세요.','조금 더 길게 써 보면 어떨까요? 그대로 보내려면 한 번 더 눌러 주세요.'));
+        ta.focus();
+        return;
+      }
+      St.g.sh=(St.g.sh||0)+1; save();
+    }
     opts.onDone(v);
   };
-  $('#sendT',d).onclick=send;
+  sb.onclick=send;
   d.querySelectorAll('[data-h]').forEach(b=>b.onclick=()=>{ const w=opts.help[+b.dataset.h]; ta.value=(ta.value.trim()?ta.value.trim()+' ':'')+w+' '; ta.focus(); });
   ta.addEventListener('keydown',e=>{ if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing&&(opts.rows||2)<=2){ e.preventDefault(); send(); } });
   if(opts.easy) $('#easyB',d).onclick=()=>{ me('잘 모르겠어요'); say(opts.easy); };
+  const bb=$('#backB',d); if(bb) bb.onclick=prev;
   return d;
 }
 /* 박자 문항의 예시 리듬: 앱 안에서 만든 짧은 '쿵·짝' 소리(<audio>로 재생해 아이폰 무음 스위치에서도 들린다). 번호는 5-3 보기 순서 */
@@ -3803,26 +3836,35 @@ const Rhythm={a:null,cur:-1,cache:{},
     try{ a.currentTime=0; }catch(e){} const p=a.play(); if(p&&p.catch) p.catch(()=>this.stop()); }
 };
 function askChoice(o){
-  /* o: {opts, free(bool), more[], easy, onDone(text,{picked}) , note} */
+  /* o: {opts, free(bool), more[], easy, val, perVal, onDone(text,{picked}) , note} */
   let shown=o.opts.slice();
   /* o.per: ['㉠','㉡'] 이면 부분마다 하나씩 고른다(위 단추로 부분을 바꾼다). 다 고르면 '㉠ 기쁨 · ㉡ 긴장'으로 넘긴다 */
-  const per=o.per&&o.per.length>1?o.per:null, pick={}; let cur=per?per[0]:'';
+  const per=o.per&&o.per.length>1?o.per:null, pick=per&&o.perVal?Object.assign({},o.perVal):{}; let cur=per?per[0]:'';
+  const hadAll=!!(per&&per.every(m=>pick[m]));
+  const prevVals=per?Object.values(pick):(o.val?[o.val]:[]);
+  if(o.more&&o.more.length&&prevVals.some(v=>v&&!shown.includes(v)&&o.more.includes(v))) shown=o.opts.concat(o.more);
+  const submitPer=(meta)=>o.onDone(per.map(m=>m+' '+pick[m]).join(' · '),Object.assign({},meta,{per:Object.assign({},pick)}));
   const choose=(t,meta)=>{ Rhythm.stop(); if(!per){ o.onDone(t,meta); return; }
     pick[cur]=t; const left=per.filter(m=>!pick[m]);
-    if(!left.length){ o.onDone(per.map(m=>m+' '+pick[m]).join(' · '),Object.assign({},meta,{per:Object.assign({},pick)})); return; }
+    if(!left.length){ if(!hadAll){ submitPer(meta); return; } draw(); return; }
     cur=left[0]; draw(); };
   const draw=()=>{
-    const d=dock(`${per?`<div class="segtabs">${per.map(m=>`<button type="button" class="segt${m===cur?' on':''}${pick[m]?' done':''}" data-m="${m}"><b>${m}</b>${pick[m]?` ${esc(pick[m])}`:' 고르는 중'}</button>`).join('')}</div>`:''}${o.hint?`<p class="hint opthint">${esc(o.hint)}</p>`:''}<div class="opts">${shown.map((t,i)=>{ const b=`<button class="opt" type="button" data-i="${i}"><b>${i+1}</b> ${o.sw&&o.sw(t)?`<span class="sw" style="background:${o.sw(t)}"></span>`:''}${esc(t)}</button>`;
+    const cv=per?(pick[cur]||''):(o.val||'');
+    const back=canBack()?'<button class="link backq" id="backB" type="button">← 이전 질문</button>':'';
+    const d=dock(`${per?`<div class="segtabs">${per.map(m=>`<button type="button" class="segt${m===cur?' on':''}${pick[m]?' done':''}" data-m="${m}"><b>${m}</b>${pick[m]?` ${esc(pick[m])}`:' 고르는 중'}</button>`).join('')}</div>`:''}${o.hint?`<p class="hint opthint">${esc(o.hint)}</p>`:''}<div class="opts">${shown.map((t,i)=>{ const sel=!!cv&&cv===t; const b=`<button class="opt${sel?' sel':''}" type="button" data-i="${i}"><b>${i+1}</b> ${o.sw&&o.sw(t)?`<span class="sw" style="background:${o.sw(t)}"></span>`:''}${esc(t)}${sel?'<span class="prevtag">✓ 이전 답</span>':''}</button>`;
       return o.snd?`<div class="optrow"><button class="plb" type="button" data-s="${o.snd(t)}" aria-label="${i+1}번 예시 리듬 듣기">▶</button>${b}</div>`:b; }).join('')}</div>${o.more&&o.more.length&&shown.length<o.opts.length+o.more.length?'<button class="optmore" id="moreB" type="button">더 많은 선택지 중에 고르기</button>':''}
       ${o.free?`<div class="inrow"><textarea id="ta" rows="1" placeholder="직접 써도 돼요"></textarea><button class="btn send" id="sendT" type="button">보내기</button></div>`:''}
-      <div class="row sm">${o.easy?'<button class="link" id="easyB" type="button">잘 모르겠어요</button>':''}</div>`);
+      ${per&&per.every(m=>pick[m])?'<p class="center" style="margin:6px 0 0"><button class="btn" id="keepB" type="button">다음 →</button></p>':''}
+      <div class="row sm">${back}${o.easy?'<button class="link" id="easyB" type="button">잘 모르겠어요</button>':''}</div>`);
     d.querySelectorAll('.opt').forEach(b=>b.onclick=()=>choose(shown[+b.dataset.i],{picked:true}));
     d.querySelectorAll('.plb').forEach(b=>b.onclick=()=>Rhythm.play(+b.dataset.s,b));
     d.querySelectorAll('.segt').forEach(b=>b.onclick=()=>{ cur=b.dataset.m; draw(); });
-    if(o.free){ const ta=$('#ta',d); wireTa(ta);
+    const kb=$('#keepB',d); if(kb) kb.onclick=()=>{ Rhythm.stop(); submitPer({picked:true}); };
+    if(o.free){ const ta=$('#ta',d); if(cv&&!shown.includes(cv)) ta.value=cv; wireTa(ta);
       const send=()=>{ const v=ta.value.trim(); if(!v||!meaningful(v)){ say(T('답이 비어 있어요. 보기에서 고르거나 직접 적어 주세요.','답이 비어 있어요. 보기에서 고르거나 직접 적어 주세요.')); return; } choose(v,{picked:false}); };
       $('#sendT',d).onclick=send; ta.addEventListener('keydown',e=>{ if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();send();} }); }
     if(o.easy) $('#easyB',d).onclick=()=>{ me('잘 모르겠어요'); say(o.easy); };
+    const bb=$('#backB',d); if(bb) bb.onclick=prev;
     const mb=$('#moreB',d); if(mb) mb.onclick=()=>{ me('더 많은 선택지 중에 고르기'); shown=o.opts.concat(o.more); say(T(`보기를 ${o.opts.length+1}번부터 더 보여 줄게요.`,`보기를 ${o.opts.length+1}번부터 더 보여 줄게요.`)); draw(); };
   };
   draw();
@@ -3878,25 +3920,25 @@ function runStep(){
   if(id==='s1'){
     const perHint=C.sections.length>1&&!C.one?`<br><small>${C.sections.map(s=>s.m).join('·')} 부분마다 하나씩 골라 주세요. 위의 단추로 부분을 바꿀 수 있어요.</small>`:C.one?`<br><small>${C.sections.map(s=>s.m).join('·')}을 모두 들은 느낌으로 하나만 골라 주세요.</small>`:'';
     Q(T('이 음악을 손으로 만질 수 있다면, 온도와 느낌이 어떨까요? 보기에서 고르거나 직접 써도 돼요.','이 음악을 손으로 만질 수 있다면, 온도와 느낌이 어떨까요? 떠오르는 대로 골라도, 직접 써도 좋아요.')+perHint,'Step 1');
-    askChoice(Object.assign({per:C.one?null:C.sections.map(s=>s.m),free:true},feelOpts('s1',S1_OPTS,S1_MORE),{easy:T('쉽게 물어볼게요. 이 음악이 하나의 물건이라면 차가울까요, 따뜻할까요? 만졌을 때 부드러울까요, 거칠까요?','이렇게 생각해 보세요. 이 음악이 하나의 물건이라면 차가울까요, 따뜻할까요? 만졌을 때 부드러울까요, 거칠까요?'),
+    askChoice(Object.assign({per:C.one?null:C.sections.map(s=>s.m),free:true,val:St.a.s1,perVal:St.a.s1m},feelOpts('s1',S1_OPTS,S1_MORE),{easy:T('쉽게 물어볼게요. 이 음악이 하나의 물건이라면 차가울까요, 따뜻할까요? 만졌을 때 부드러울까요, 거칠까요?','이렇게 생각해 보세요. 이 음악이 하나의 물건이라면 차가울까요, 따뜻할까요? 만졌을 때 부드러울까요, 거칠까요?'),
       onDone:(t,mt)=>{ St.a.s1=t; if(mt&&mt.per) St.a.s1m=mt.per; me(t); say(ackFor('s1',t,mt&&mt.per)); next(); }}));
     return;
   }
   if(id==='s2'){
     const perHint=C.sections.length>1&&!C.one?`<br><small>${C.sections.map(s=>s.m).join('·')} 부분마다 하나씩 골라 주세요.</small>`:'';
     Q(T('이 음악의 느낌을 한 단어로 정한다면 무엇일까요? 보기에서 고르거나 직접 써도 돼요.','이 음악의 느낌을 한 단어로 정한다면 무엇일까요? 편하게 골라 주세요.')+perHint,'Step 2');
-    askChoice(Object.assign({per:C.one?null:C.sections.map(s=>s.m),free:true},feelOpts('s2',S2_OPTS,S2_MORE),{easy:T('쉽게 물어볼게요. 이 음악을 들을 때 어떤 기분이 드나요? 그 기분을 한 단어로 말해 보세요.','이렇게 생각해 보세요. 이 음악을 들을 때 어떤 기분이 드나요? 그 기분을 한 단어로 말해 보세요.'),
+    askChoice(Object.assign({per:C.one?null:C.sections.map(s=>s.m),free:true,val:St.a.s2,perVal:St.a.s2m},feelOpts('s2',S2_OPTS,S2_MORE),{easy:T('쉽게 물어볼게요. 이 음악을 들을 때 어떤 기분이 드나요? 그 기분을 한 단어로 말해 보세요.','이렇게 생각해 보세요. 이 음악을 들을 때 어떤 기분이 드나요? 그 기분을 한 단어로 말해 보세요.'),
       onDone:(t,mt)=>{ St.a.s2=t; if(mt&&mt.per) St.a.s2m=mt.per; me(t); say(ackFor('s2',t,mt&&mt.per)); next(); }}));
     return;
   }
   if(id==='s3pick'){
     Q(T('음악을 들으며 감정이 가장 강하게 느껴지는 순간에 [지금!]을 눌러 주세요. 필요하면 다시 들어도 됩니다.','음악을 다시 들으면서, 마음이 가장 크게 움직이는 순간에 [지금!]을 눌러 주세요. 몇 번이든 다시 들어도 괜찮아요.'),'Step 3');
-    askMoment({onDone:(t,mt)=>{ St.a.s3p=t; if(mt) St.a.s3t=mt; else delete St.a.s3t; me(t); next(); }});
+    askMoment({val:St.a.s3p,t:St.a.s3t,onDone:(t,mt)=>{ St.a.s3p=t; if(mt) St.a.s3t=mt; else delete St.a.s3t; me(t); next(); }});
     return;
   }
   if(id==='s3why'){
     Q(T('그 부분에서 어떤 소리 때문에 그렇게 느꼈나요? 위 낱말을 눌러 시작해도 됩니다.','그 부분에서 어떤 소리 때문에 그렇게 느꼈나요? 위에 있는 낱말을 눌러 시작해도 돼요.'),'Step 3');
-    askText({min:10,rows:3,help:S3_HELP,easy:T('쉽게 물어볼게요. 그 부분에서 어떤 소리가 들렸는지 들린 그대로 써 주세요.','그 부분에서 어떤 소리가 들렸는지 들린 그대로 써 주세요. 한 문장이면 돼요.'),
+    askText({min:10,rows:3,val:St.a.s3w,help:S3_HELP,easy:T('쉽게 물어볼게요. 그 부분에서 어떤 소리가 들렸는지 들린 그대로 써 주세요.','그 부분에서 어떤 소리가 들렸는지 들린 그대로 써 주세요. 한 문장이면 돼요.'),
       onDone:t=>{ St.a.s3w=t; me(t); say(ackFor('s3why',t)); next(); }});
     return;
   }
@@ -3904,27 +3946,27 @@ function runStep(){
     const d=QS[qx.k], ld=lead(id);
     Q((ld?ld+'<br>':'')+esc(qText(qx)),stepLabel(id));
     const opts=(d.color||d.ord)?d.opts:shuffled(d.opts,hashNum(qx.id));
-    askChoice({opts,more:d.more,free:!!d.free,sw:d.color?colorOf:null,hint:d.hint||'',snd:d.snd?(t=>d.opts.indexOf(t)):null,easy:d.easy?(T('쉽게 물어볼게요. ','조금 쉽게 물어볼게요. ')+esc(d.easy)):'',
+    askChoice({opts,more:d.more,free:!!d.free,val:(St.a.it||{})[qx.id],sw:d.color?colorOf:null,hint:d.hint||'',snd:d.snd?(t=>d.opts.indexOf(t)):null,easy:d.easy?(T('쉽게 물어볼게요. ','조금 쉽게 물어볼게요. ')+esc(d.easy)):'',
       onDone:t=>{ (St.a.it=St.a.it||{})[qx.id]=t; me(t); say(ackFor(d.color?'color':'q',t)); next(); }});
     return;
   }
   if(id.startsWith('it:')){ /* 옛 형식 카드 */
     const it=itemById(id.slice(3)), opts=shuffled(it.opts,hashNum(it.id));
     Q(esc(it.q),stepLabel(id));
-    askChoice({opts,free:false,easy:it.easy?(T('쉽게 물어볼게요. ','조금 쉽게 물어볼게요. ')+esc(it.easy)):'',
+    askChoice({opts,free:false,val:(St.a.it||{})[it.id],easy:it.easy?(T('쉽게 물어볼게요. ','조금 쉽게 물어볼게요. ')+esc(it.easy)):'',
       onDone:t=>{ (St.a.it=St.a.it||{})[it.id]=t; me(t); say(ack(true)); next(); }});
     return;
   }
   if(id==='cwhy'){
     const col=(St.a.it||{})['6-2']||'';
     Q(T(`그 색('${esc(col)}')을 고른 이유는 무엇인가요? 어떤 소리 때문에 그 색이 떠올랐는지 써 주세요.`,`그 색('${esc(col)}')을 고른 이유가 궁금해요. 어떤 소리 때문에 그 색이 떠올랐는지 써 주세요.`),'Step 8');
-    askText({min:10,rows:3,help:COLOR_HELP,easy:T('쉽게 물어볼게요. 그 색은 밝은가요, 어두운가요? 따뜻한가요, 차가운가요? 음악의 어떤 소리와 닮았나요?','쉽게 물어볼게요. 그 색은 밝은가요, 어두운가요? 따뜻한가요, 차가운가요? 음악의 어떤 소리와 닮았나요? 한 문장이면 돼요.'),
+    askText({min:10,rows:3,val:St.a.cw,help:COLOR_HELP,easy:T('쉽게 물어볼게요. 그 색은 밝은가요, 어두운가요? 따뜻한가요, 차가운가요? 음악의 어떤 소리와 닮았나요?','쉽게 물어볼게요. 그 색은 밝은가요, 어두운가요? 따뜻한가요, 차가운가요? 음악의 어떤 소리와 닮았나요? 한 문장이면 돼요.'),
       onDone:t=>{ St.a.cw=t; me(t); say(ackFor('cwhy',t)); next(); }});
     return;
   }
   if(id==='s8'){
     Q(T('이 음악이 영화·드라마·광고 같은 영상의 배경음악으로 쓰인다면 어떤 장면이 어울릴까요? 어떤 장소에서, 누가, 무엇을 하고 있나요?','이 음악이 영화·드라마·광고 같은 영상의 배경음악으로 쓰인다면 어떤 장면이 어울릴까요? 어떤 장소에서, 누가, 무엇을 하고 있나요? 떠오르는 장면을 천천히 써 주세요.'),'Step 8');
-    askText({min:10,rows:4,easy:T('쉽게 물어볼게요. 이 음악이 나오는 영상을 본다면, 화면에 무엇이 보일 것 같나요?','이 음악이 나오는 영상을 본다면, 화면에 무엇이 보일 것 같나요? 떠오르는 것 하나면 충분해요.'),
+    askText({min:10,rows:4,val:St.a.s8,easy:T('쉽게 물어볼게요. 이 음악이 나오는 영상을 본다면, 화면에 무엇이 보일 것 같나요?','이 음악이 나오는 영상을 본다면, 화면에 무엇이 보일 것 같나요? 떠오르는 것 하나면 충분해요.'),
       onDone:t=>{ St.a.s8=t; me(t); say(ackFor('s8',t)); next(); }});
     return;
   }
@@ -3932,7 +3974,7 @@ function runStep(){
     const vals=(k)=>St.a[k+'m']?Object.values(St.a[k+'m']):[St.a[k]];
     const kw=[...vals('s1'),...vals('s2'),(St.a.it||{})['6-2']].filter((v,i,a)=>v&&a.indexOf(v)===i);
     Q(`${T(`지금까지 ${esc(nm)} 학생이 남긴 낱말들입니다.`,`지금까지 ${esc(nm)} 학생이 남긴 낱말들이에요.`)}<div class="chips">${kw.map(k=>`<span class="chip">${esc(k)}</span>`).join('')}</div>${T('이 낱말들을 바탕으로 나만의 감상평을 써 주세요. 어떤 소리가 어떤 느낌을 주었는지 한 문장 이상 써 보세요.','이 낱말들을 바탕으로 나만의 감상평을 써 주세요. 어떤 소리가 어떤 느낌을 주었는지 한 문장 이상 써 보세요. 천천히 해도 돼요.')}`,'Step 9');
-    askText({rows:5,min:20,ph:'나만의 감상평',
+    askText({rows:5,min:15,val:St.a.s9,ph:'나만의 감상평',
       pre:t=>{ /* 쓰기를 거부하면 한 번 더 부탁하고, 그래도 거부하면 빈칸으로 두고 '작성 거부'로 표시한다(대신 문구를 넣지 않는다) */
         const refuse=len(t)<10&&/^(몰라|모르|글쎄|그냥|없|잘\s*모|싫)/.test(t.replace(/\s/g,''));
         if(!refuse) return false;
@@ -3947,21 +3989,24 @@ function hashNum(s){ return parseInt(md5(String(s)).slice(0,6),16); }
 /* Step 3: 음악을 들으며 [지금!]을 눌러 가장 강한 순간을 시각으로 남긴다. 어려우면 처음·가운데·끝 고르기로 */
 function askMoment(o){
   const lab=x=>(C.sections.length>1?x.m+' ':'')+fmt(x.t);
-  const pickWay=()=>askChoice({opts:momentOpts(),free:false,easy:T('쉽게 물어볼게요. 음악을 들으면서 마음이 가장 크게 움직인 곳은 어느 부분이었나요?','음악을 들으면서 마음이 가장 크게 움직인 곳은 어디였나요? 하나만 골라도 괜찮아요.'),onDone:t=>o.onDone(t,null)});
+  const back=canBack()?'<button class="link backq" id="backB" type="button">← 이전 질문</button>':'';
+  const pickWay=(v)=>askChoice({opts:momentOpts(),free:false,val:v,easy:T('쉽게 물어볼게요. 음악을 들으면서 마음이 가장 크게 움직인 곳은 어느 부분이었나요?','음악을 들으면서 마음이 가장 크게 움직인 곳은 어디였나요? 하나만 골라도 괜찮아요.'),onDone:t=>o.onDone(t,null)});
   const wait=()=>{
-    const d=dock(`<p class="center"><button class="btn big" id="nowB" type="button">⏺ 지금!</button></p><p class="center"><span class="momt" style="font-size:.9rem">위의 ▶로 음악을 틀고, 마음이 움직이는 순간에 누르세요.</span></p><div class="row sm"><button class="link" id="hardB" type="button">고르기 어려워요</button></div>`);
+    const d=dock(`<p class="center"><button class="btn big" id="nowB" type="button">⏺ 지금!</button></p><p class="center"><span class="momt" style="font-size:.9rem">위의 ▶로 음악을 틀고, 마음이 움직이는 순간에 누르세요.</span></p><div class="row sm">${back}<button class="link" id="hardB" type="button">고르기 어려워요</button></div>`);
     $('#nowB',d).onclick=()=>{
       const m=Player.cur; if(!m){ say(T('먼저 위의 ▶를 눌러 음악을 틀어 주세요.','먼저 위의 ▶를 눌러 음악을 틀어 주세요. 들으면서 누르면 돼요.')); return; }
       chosen({m,t:Math.floor(Player.pos[m]||0)}); };
     $('#hardB',d).onclick=()=>{ me('고르기 어려워요'); say(T('그러면 부분으로 골라 주세요.','괜찮아요. 그러면 부분으로 골라 볼게요.')); pickWay(); };
+    const bb=$('#backB',d); if(bb) bb.onclick=prev;
   };
   const chosen=x=>{
-    const d=dock(`<p class="center"><span class="momt"><b>${esc(lab(x))}</b> ${T('순간을 골랐습니다.','순간을 골랐어요.')}</span></p><p class="center"><button class="btn" id="hearB" type="button">▶ 그 순간 다시 듣기</button> <button class="btn" id="okB" type="button">이 순간으로 할게요</button></p><div class="row sm"><button class="link" id="reB" type="button">다시 고를래요</button></div>`);
+    const d=dock(`<p class="center"><span class="momt"><b>${esc(lab(x))}</b> ${T('순간을 골랐습니다.','순간을 골랐어요.')}</span></p><p class="center"><button class="btn" id="hearB" type="button">▶ 그 순간 다시 듣기</button> <button class="btn" id="okB" type="button">이 순간으로 할게요</button></p><div class="row sm">${back}<button class="link" id="reB" type="button">다시 고를래요</button></div>`);
     $('#hearB',d).onclick=()=>seekTo(x.m,Math.max(0,x.t-3));
     $('#okB',d).onclick=()=>o.onDone(lab(x),x);
     $('#reB',d).onclick=()=>wait();
+    const bb=$('#backB',d); if(bb) bb.onclick=prev;
   };
-  wait();
+  if(o.t) chosen(o.t); else if(o.val) pickWay(o.val); else wait();
 }
 function momentOpts(){
   if(Array.isArray(C.moments)&&C.moments.length>=2) return C.moments;
@@ -4243,11 +4288,17 @@ function showFinal(){
     <p><b>6. 다시 들어 볼 곳:</b></p><ul class="rl">${rl.map((r,i)=>`<li><button class="link rlb" type="button" data-i="${i}">▶ ${esc((C.sections.length>1?r.m+' ':'')+fmt(r.t))}</button> ${esc(r.tip)}</li>`).join('')}</ul>`:''}
     ${X||!C.xk&&!P.get('c')?'':'<p class="hint">해설은 활동이 모두 끝난 뒤 선생님이 공개하면 볼 수 있어요.</p>'}
   </div>`;
-  if(!document.querySelector('.final')){ addMsg('clara',html); setFace('smile'); }
+  vnClear();
+  if($('#player')&&$('#player').hidden) renderPlayer();
+  document.body.classList.add('done');
   if(!showFinal.bound){ showFinal.bound=1; document.addEventListener('click',e=>{ const b=e.target.closest&&e.target.closest('.rlb'); if(!b) return; const r=relistenList()[+b.dataset.i]; if(r) seekTo(r.m,Math.max(0,r.t-1)); }); }
-  const status=!FORM?'<p class="warn center">미리보기 링크라서 선생님께 제출되지 않았어요.</p>':St.sent?'<p class="ok center">✅ 선생님께 제출했어요. 이 화면을 닫아도 돼요.</p>':'<p class="warn center">제출하지 못했어요. 인터넷 연결을 확인하고 다시 보내 주세요.</p><p class="center"><button class="btn" id="resend" type="button">다시 보내기</button></p>';
-  dock(status);
-  const r=$('#resend'); if(r) r.onclick=async()=>{ r.disabled=true; St.sent=await sendForm(); save(); showFinal(); };
+  const status=!FORM?'<p class="warn center" style="margin:0">미리보기 링크라서 선생님께 제출되지 않았어요.</p>':St.sent?'<p class="ok center" style="margin:0">✅ 선생님께 제출했어요. 이 화면을 닫아도 돼요.</p>':'<p class="warn center" style="margin:0">제출하지 못했어요. 인터넷 연결을 확인하고 다시 보내 주세요.</p><p class="center" style="margin:8px 0 0"><button class="btn" id="resend" type="button">다시 보내기</button></p>';
+  const fv=$('#finalView');
+  fv.innerHTML=`<div class="fv-in"><div class="fv-card">${status}</div><div class="fv-card">${html}</div><p class="center"><button class="btn ghost small" id="fvLog" type="button">📜 지난 이야기 보기</button></p></div>`;
+  fv.hidden=false;
+  fitStage();
+  const r=$('#resend',fv); if(r) r.onclick=async()=>{ r.disabled=true; St.sent=await sendForm(); save(); showFinal(); };
+  const lg=$('#fvLog',fv); if(lg) lg.onclick=openLog;
 }
 
 /* 해설 행: 정답이 있는 소리 질문마다 내 답·정답·풀이 */
