@@ -266,7 +266,7 @@ function group(card){
   return Object.entries(by).map(([sid,rs])=>{
     rs.sort((a,b)=>(a.t1||a.t0||0)-(b.t1||b.t0||0));
     const subs=rs.filter(r=>!r.st), sub=subs[subs.length-1]||null, o=O[sid]||{};
-    const g={}; ['lv','lf','sp','ps','ab','rs','pk'].forEach(k=>g[k]=Math.max(0,...rs.map(r=>+(r.g||{})[k]||0)));
+    const g={}; ['lv','lf','sp','ps','ab','rs','pk','sh'].forEach(k=>g[k]=Math.max(0,...rs.map(r=>+(r.g||{})[k]||0)));
     const warn=[]; if(!sub) warn.push('시작했으나 미제출'); if(subs.length>1) warn.push(`제출 ${subs.length}건 — 마지막으로 채점`);
     const nm=o.nm||(sub||rs[rs.length-1]).nm||'';
     let obj=null, ql=[];
@@ -279,6 +279,7 @@ function group(card){
     if(g.sp) add('sp',`분할 ${g.sp}회`,'w');
     if(g.ps) add('ps',`붙여넣기 ${g.ps}회`,'w');
     if(g.ab) add('ab',`대량 입력 ${g.ab}회`,'w');
+    if(g.sh) add('sh',`짧은 서술 ${g.sh}회`,'');
     if(g.rs) add('rs',`다시 시작 ${g.rs}회`,'w');
     if(g.pk) add('pk','다른 학번으로 먼저 봄','w');
     if(sub&&sub.au&&au<30) add('au',`음원 ${Math.round(au)}초만 들음`,'w');
