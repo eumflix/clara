@@ -138,7 +138,7 @@ body.vn #dock{background:rgba(28,20,62,.66);-webkit-backdrop-filter:blur(10px);b
 body.vn #dock .opt{background:rgba(255,255,255,.94);border:1px solid #fff;box-shadow:0 2px 8px rgba(0,0,0,.18);border-radius:12px;padding:5px 12px;line-height:1.4}
 body.vn #dock .opts{gap:5px}
 body.vn #dock .opt:active{background:#efe6ff}
-body.vn #dock .optmore{margin:5px 2px 0;width:calc(100% - 4px);background:rgba(218,204,250,.96);color:#3f2790;border:1px solid #fff;box-shadow:0 2px 8px rgba(0,0,0,.18);border-radius:12px;padding:5px 12px;line-height:1.4}body.vn #dock .optmore:active{background:#cdbcf5}
+body.vn #dock .optmore{margin:5px auto 0;width:min(720px,calc(100% - 4px));background:rgba(218,204,250,.96);color:#3f2790;border:1px solid #fff;box-shadow:0 2px 8px rgba(0,0,0,.18);border-radius:12px;padding:5px 12px;line-height:1.4}body.vn #dock .optmore:active{background:#cdbcf5}
 body.vn #dock .plb{background:rgba(255,255,255,.94);box-shadow:0 2px 8px rgba(0,0,0,.18)}body.vn #dock .plb.on{background:#8a63d8}
 .momt{display:inline-block;background:rgba(255,255,255,.94);color:var(--ink);border-radius:12px;padding:5px 12px;box-shadow:0 2px 8px rgba(0,0,0,.18)}
 .segtabs{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 6px}
@@ -199,6 +199,40 @@ body.vn .credit{margin-top:2px}
 @media (max-width:380px){ #finalView .fv-face{width:72px;height:72px;margin:-2px 0 6px 10px} }
 body.done #stage,body.done #sprite,body.done #board,body.done #vn,body.done #dock{display:none}
 body.done #player{z-index:15;background:var(--bg);border-bottom:1px solid var(--line);-webkit-backdrop-filter:none;backdrop-filter:none}
+/* 모바일 가로 화면 안내(세로모드 / 데스크탑모드 선택) 및 데스크탑모드 2단 배치 */
+#landOv{position:fixed;inset:0;z-index:35;background:rgba(20,14,48,.95);display:flex;align-items:center;justify-content:center;padding:16px}
+#landOv[hidden]{display:none}
+#landOv .in{background:#fff;color:var(--ink);border-radius:16px;padding:20px 18px;max-width:380px;text-align:center;box-shadow:0 12px 32px rgba(0,0,0,.4)}
+#landOv h2{margin:.1em 0 .5em;font-size:1.15rem}
+#landOv p{margin:.4em 0 .9em;font-size:.94rem;line-height:1.55;word-break:keep-all}
+#deskbtn{position:absolute;right:126px;top:-12px;border:0;background:rgba(40,28,80,.82);color:#fff;border-radius:14px;padding:2px 8px;font:inherit;font-size:.72rem;cursor:pointer}
+body.vn.desk #player{padding:3px 10px}
+body.vn.desk #player>*{max-width:none}
+body.vn.desk .prow{padding:0 8px 0 2px;flex:1 1 200px}
+body.vn.desk .prow .pbtn{padding:2px 6px;font-size:.86rem}
+body.vn.desk .seek{height:18px}
+body.vn.desk #vn{left:8px;right:auto;transform:none;width:calc(42% - 12px);bottom:calc(8px + env(safe-area-inset-bottom,0px));margin-bottom:0;padding:18px 10px 8px calc(var(--face,68px) + 18px);min-height:calc(var(--face,68px) + 22px);font-size:.84rem;line-height:1.48;border-radius:14px}
+body.vn.desk #vn.wrap{padding-left:10px}
+body.vn.desk #vnbody{max-height:calc(var(--vh,100vh) - var(--plh,0px) - 52px);line-height:1.48}
+body.vn.desk #vnname{left:10px;top:-12px;font-size:.78rem;padding:2px 10px}
+body.vn.desk #sndbtn{right:66px;top:-12px;font-size:.72rem;padding:2px 7px}
+body.vn.desk #logbtn{right:8px;top:-12px;font-size:.72rem;padding:2px 8px}
+body.vn.desk.helper #sprite{--face:68px;--zoom:8px;left:16px;bottom:calc(16px + env(safe-area-inset-bottom,0px))}
+body.vn.desk #board{left:8px;transform:none;width:calc(42% - 12px);top:calc(var(--plh,0px) + 6px);max-height:calc(var(--vh,100vh) - var(--plh,0px) - var(--boxh,0px) - 20px);font-size:.9rem;padding:6px 10px;border-width:5px}
+body.vn.desk #board.mini{left:8px;right:auto}
+body.vn.desk #guardchip{left:8px;bottom:calc(var(--boxh,0px) + 12px)}
+body.vn.desk #dock{left:calc(42% + 4px);right:8px;top:calc(var(--plh,0px) + 6px);bottom:calc(8px + env(safe-area-inset-bottom,0px));max-height:none;padding:2px 4px;justify-content:flex-start}
+body.vn.desk #dock>*{max-width:none;width:100%;margin-left:0;margin-right:0}
+body.vn.desk #dock .opts{flex:0 1 auto;min-height:0;max-height:none;gap:4px;padding:1px;align-content:start}
+body.vn.desk #dock .opt{font-size:.8rem;padding:4px 9px;line-height:1.28;border-radius:9px}
+body.vn.desk #dock .optmore{font-size:.8rem;padding:4px 9px;line-height:1.28;border-radius:9px;margin:4px 0 0;width:100%}
+body.vn.desk #dock .plb{min-width:36px;font-size:.8rem;border-radius:9px}
+body.vn.desk #dock .opthint{font-size:.78rem;margin:0 0 3px;line-height:1.3}
+body.vn.desk #dock .segt{font-size:.78rem;padding:3px 7px}
+body.vn.desk #dock .row.sm{margin-top:2px}
+body.vn.desk #dock .link{font-size:.78rem;padding:2px 4px}
+body.vn.desk #dock .btn{font-size:.82rem;padding:6px 12px}
+body.vn.desk #dock textarea,body.vn.desk #dock input{font-size:.84rem;padding:6px 8px}
 </style>
 </head>
 <body>
@@ -3532,18 +3566,37 @@ function renderStudentShell(app){
   <div id="guardchip" hidden></div>
   <div id="timer" hidden></div>
   <main id="chat" hidden></main>
-  <section id="vn" aria-live="polite"><div id="vnname">클라라</div><button id="sndbtn" type="button" aria-label="말소리 켜고 끄기"></button><button id="logbtn" type="button">📜 기록</button><div id="vnbody"></div></section>
+  <section id="vn" aria-live="polite"><div id="vnname">클라라</div><button id="deskbtn" type="button" hidden>📱 세로</button><button id="sndbtn" type="button" aria-label="말소리 켜고 끄기"></button><button id="logbtn" type="button">📜 기록</button><div id="vnbody"></div></section>
   <div id="dock"></div>
-  <div id="finalView" hidden></div>`;
+  <div id="finalView" hidden></div>
+  <div id="landOv" hidden><div class="in"><h2>📱 세로 화면을 권장해요</h2><p>모바일 가로 화면에서는 보기가 잘릴 수 있어요.<br>기기를 <b>세로로 돌리거나</b> <b>데스크탑 모드</b>로 바꿔 주세요.</p><p class="center"><button class="btn" id="landDesk" type="button">🖥️ 데스크탑 모드로 보기</button></p></div></div>`;
   $('#vnbody').addEventListener('click',vnTap);
   $('#logbtn').onclick=openLog;
+  $('#landDesk').onclick=()=>{ DESK=true; syncViewMode(); };
+  $('#deskbtn').onclick=()=>{ DESK=false; syncViewMode(); };
   Voice.btn(); $('#sndbtn').onclick=()=>Voice.toggle();
   document.addEventListener('pointerdown',()=>Voice.unlock(),{capture:true});
   Awake.start();
   if('ResizeObserver' in window) new ResizeObserver(fitStage).observe($('#vn'));
-  setFace('smile'); fitStage();
+  setFace('smile'); syncViewMode(); fitStage();
   iosPlaybackSession();
 }
+let DESK=false;
+function syncViewMode(){
+  const ov=$('#landOv'), db=$('#deskbtn');
+  const done=document.body.classList.contains('done');
+  const w=window.innerWidth, h=window.innerHeight;
+  const shortLand=!done&&w>=520&&w>h&&h<540;
+  if(w<520) DESK=false;
+  const onDesk=DESK&&w>=520&&!done;
+  const prev=document.body.classList.contains('desk');
+  document.body.classList.toggle('desk',onDesk);
+  if(ov) ov.hidden=!(shortLand&&!onDesk);
+  if(db) db.hidden=!onDesk;
+  if(prev!==onDesk){ fitStage(); vnWrap($('#vn')&&$('#vn').classList.contains('big')); vnGuard(); }
+}
+addEventListener('resize',syncViewMode);
+addEventListener('orientationchange',()=>setTimeout(syncViewMode,120));
 function addMsg(who,html,opt){
   const d=document.createElement('div'); d.className='msg '+who;
   d.innerHTML=(opt&&opt.label?`<span class="steptag">${esc(opt.label)}</span>`:'')+html;
@@ -4297,6 +4350,7 @@ function showFinal(){
   vnClear();
   if($('#player')&&$('#player').hidden) renderPlayer();
   document.body.classList.add('done');
+  syncViewMode();
   if(!showFinal.bound){ showFinal.bound=1; document.addEventListener('click',e=>{ const b=e.target.closest&&e.target.closest('.rlb'); if(!b) return; const r=relistenList()[+b.dataset.i]; if(r) seekTo(r.m,Math.max(0,r.t-1)); }); }
   const status=!FORM?'<p class="warn center" style="margin:0">미리보기 링크라서 선생님께 제출되지 않았어요.</p>':St.sent?'<p class="ok center" style="margin:0">✅ 선생님께 제출했어요. 이 화면을 닫아도 돼요.</p>':'<p class="warn center" style="margin:0">제출하지 못했어요. 인터넷 연결을 확인하고 다시 보내 주세요.</p><p class="center" style="margin:8px 0 0"><button class="btn" id="resend" type="button">다시 보내기</button></p>';
   const fv=$('#finalView');
