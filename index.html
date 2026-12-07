@@ -194,6 +194,9 @@ body.vn .credit{margin-top:2px}
 #finalView[hidden]{display:none}
 #finalView .fv-in{max-width:720px;margin:0 auto}
 #finalView .fv-card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px 16px;margin:12px 0}
+#finalView .fv-face{float:right;width:84px;height:84px;margin:-2px 0 8px 12px;border-radius:50%;overflow:hidden;border:3px solid #fff;box-shadow:0 4px 14px rgba(20,10,50,.22);background:#d9cdf5}
+#finalView .fv-face video,#finalView .fv-face img{display:block;width:110%;height:110%;margin:-5% 0 0 -5%;object-fit:cover}
+@media (max-width:380px){ #finalView .fv-face{width:72px;height:72px;margin:-2px 0 6px 10px} }
 body.done #stage,body.done #sprite,body.done #board,body.done #vn,body.done #dock{display:none}
 body.done #player{z-index:15;background:var(--bg);border-bottom:1px solid var(--line);-webkit-backdrop-filter:none;backdrop-filter:none}
 </style>
@@ -3467,7 +3470,8 @@ async function startStudent(app){
   }
   LIMIT=Math.max(0,parseInt(P.get('t'),10)||0);
   KEY='clara-st-'+C.id+'-'+md5((P.get('c')||P.get('k'))+'|'+(fid||'')).slice(0,8);
-  St=lsGet(KEY); if(St&&St.v!==APP) St=null; /* 질문 구성이 바뀐 이전 버전의 진행 기록은 버린다 */
+  if(!EXAM) lsDel(KEY);
+  St=EXAM?lsGet(KEY):null; if(St&&St.v!==APP) St=null; /* 평가용 링크만 기기에 진행을 남긴다(활동용 링크는 휘발) */
   St=St||{v:APP,si:0,log:[],a:{},g:{lv:0,lf:0,sp:0,ps:0},plays:{},seed:Math.floor(Math.random()*1e9),sent:false};
   buildSteps();
   if(C.sections.some(s=>isMidi(s.commons))){ app.innerHTML='<div class="card center"><p>음악을 준비하는 중… (잠시만요)</p></div>'; for(const s of C.sections) await prepareMidi(s); }
@@ -3477,10 +3481,11 @@ async function startStudent(app){
   if(St.si>0){ replayLog(); guardStart(); timerStart(); liveStart(); }
   runStep();
 }
-function save(){ if(save.off) return; lsSet(KEY,St); if(St.a&&St.a.sid) lsSet(HK(St.a.sid),{g:St.g,n:St.hn||1,tf:St.tf||St.t0,sent:!!St.sent}); }
-/* 학번별 기록(같은 기기): 새로 시작해도 이탈·분할 횟수가 이어지고, 다시 시작한 횟수(rs)와 다른 학번으로 먼저 본 흔적(pk)을 남긴다 */
+function save(){ if(save.off||!EXAM) return; lsSet(KEY,St); if(St.a&&St.a.sid) lsSet(HK(St.a.sid),{g:St.g,n:St.hn||1,tf:St.tf||St.t0,sent:!!St.sent}); }
+/* 학번별 기록(같은 기기): 평가용 링크에서만 새로 시작해도 이탈·분할 횟수가 이어지고, 다시 시작한 횟수(rs)와 다른 학번으로 먼저 본 흔적(pk)을 남긴다 */
 const HK=sid=>'clara-h-'+C.id+'-'+sid;
 function histJoin(sid){
+  if(!EXAM){ St.hn=1; St.tf=St.t0; return; }
   const h=lsGet(HK(sid));
   if(h&&h.g) ['lv','lf','sp','ps','ab','sh'].forEach(k=>{ St.g[k]=Math.max(St.g[k]||0,h.g[k]||0); });
   St.hn=(h&&h.n||0)+1; St.g.rs=St.hn-1; St.tf=(h&&h.tf)||St.t0;
@@ -4279,6 +4284,7 @@ function showFinal(){
   const featHtml=X?`<p><b>2. 내가 들은 소리와 해설:</b></p><ul class="xp">${X.map(r=>`<li><b>${esc(r.tag)}</b> — 내 답 '${esc(r.m||'(미응답)')}' ${r.same?'<span class="ok">✓ 곡의 특징과 같아요</span>':r.m?`→ 이 부분은 <b>'${esc(r.a)}'</b>에 가까워요`:`→ 이 부분은 <b>'${esc(r.a)}'</b>예요`}${r.ex?`<br><span class="hint">${esc(r.ex)}</span>`:''}</li>`).join('')}</ul>`
     :`<p><b>2. 내가 고른 소리의 특징:</b></p><ul>${feats.map(f=>`<li>${esc(f[0])}: ${esc(f[1]||'(미응답)')}</li>`).join('')}</ul>`;
   const html=`<div class="final">
+    <div class="fv-face" aria-hidden="true"><video id="fvVid" muted loop playsinline autoplay preload="auto" poster="img/clara_${OUT}_smile.jpg"></video></div>
     <h3>🎹 클라라의 음악 감상 ${X?'정리와 해설':'카드'}</h3>
     <p><b>1. 곡 정보:</b> ${info} / 작성자: ${esc(a.sid)} ${esc(a.nm)}</p>${facts.length?`<ul>${facts.map(x=>`<li>${x[0]}: ${esc(x[1])}</li>`).join('')}</ul>`:''}${C.about?`<p class="hint">${esc(C.about)}</p>`:''}${C.credit?`<p class="credit" style="color:var(--mute)">${esc(C.credit)}</p>`:''}
     ${featHtml}
@@ -4294,11 +4300,14 @@ function showFinal(){
   if(!showFinal.bound){ showFinal.bound=1; document.addEventListener('click',e=>{ const b=e.target.closest&&e.target.closest('.rlb'); if(!b) return; const r=relistenList()[+b.dataset.i]; if(r) seekTo(r.m,Math.max(0,r.t-1)); }); }
   const status=!FORM?'<p class="warn center" style="margin:0">미리보기 링크라서 선생님께 제출되지 않았어요.</p>':St.sent?'<p class="ok center" style="margin:0">✅ 선생님께 제출했어요. 이 화면을 닫아도 돼요.</p>':'<p class="warn center" style="margin:0">제출하지 못했어요. 인터넷 연결을 확인하고 다시 보내 주세요.</p><p class="center" style="margin:8px 0 0"><button class="btn" id="resend" type="button">다시 보내기</button></p>';
   const fv=$('#finalView');
-  fv.innerHTML=`<div class="fv-in"><div class="fv-card">${status}</div><div class="fv-card">${html}</div><p class="center"><button class="btn ghost small" id="fvLog" type="button">📜 지난 이야기 보기</button></p></div>`;
+  fv.innerHTML=`<div class="fv-in"><div class="fv-card">${status}</div><div class="fv-card">${html}</div><p class="center"><button class="btn ghost small" id="fvLog" type="button">📜 지난 이야기 보기</button></p>${EXAM?'':'<p class="center" style="margin-top:14px"><button class="btn" id="fvRetry" type="button">🔄 처음부터 다시하기</button></p>'}</div>`;
   fv.hidden=false;
+  const fvv=$('#fvVid',fv);
+  if(fvv){ probeVid(`img/clara_${OUT}_smile.mp4`).then(vu=>{ if(!fvv.isConnected) return; if(vu){ fvv.setAttribute('src',vu); fvv.muted=true; fvv.play().catch(()=>{}); } else { const im=document.createElement('img'); im.src=`img/clara_${OUT}_smile.jpg`; im.alt=''; fvv.replaceWith(im); } }); }
   fitStage();
   const r=$('#resend',fv); if(r) r.onclick=async()=>{ r.disabled=true; St.sent=await sendForm(); save(); showFinal(); };
   const lg=$('#fvLog',fv); if(lg) lg.onclick=openLog;
+  const rt=$('#fvRetry',fv); if(rt) rt.onclick=()=>{ if(!confirm('처음부터 다시 시작할까요?')) return; save.off=true; lsDel(KEY); location.reload(); };
 }
 
 /* 해설 행: 정답이 있는 소리 질문마다 내 답·정답·풀이 */
