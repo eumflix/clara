@@ -126,7 +126,13 @@ body.helper #sprite.photo #spr.in{animation:sprin .4s ease-out}
 #logbtn{position:absolute;right:10px;top:-14px;border:0;background:rgba(40,28,80,.82);color:#fff;border-radius:14px;padding:3px 12px;font:inherit;font-size:.8rem;cursor:pointer}
 #gblock{position:fixed;inset:0;z-index:40;background:rgba(20,14,48,.96);display:flex;align-items:center;justify-content:center;padding:16px}#gblock .in{background:#fff;color:#222;border-radius:14px;padding:18px 16px;max-width:360px;text-align:center}#gblock h2{margin:.2em 0 .5em;font-size:1.15em}
 body.exam #vn,body.exam #chat,body.exam .final{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
-.livet{width:100%;border-collapse:collapse;font-size:.9em}.livet td,.livet th{border-bottom:1px solid #e3def3;padding:4px 6px;text-align:left}.livet .on{color:#1a7f3c;font-weight:600}.livet .off{color:#b3261e;font-weight:600}.livet .sub{color:#555}.livet .aw{color:#c26a00;font-weight:600}
+#app.wide{max-width:1080px}
+.mesum{display:flex;flex-wrap:wrap;gap:16px;margin:8px 0 10px}.mesum b{font-size:1.25rem;display:block;line-height:1.1}.mesum div{color:var(--mute);font-size:.82rem}
+.metabs{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}.metab{border:1px solid var(--line);background:#fff;color:var(--ink);border-radius:999px;padding:3px 12px;font:inherit;font-size:.85rem;cursor:pointer}.metab.on{background:var(--acc);color:#fff;border-color:var(--acc)}
+.livet{width:100%;border-collapse:collapse;font-size:.88em}.livet td,.livet th{border-bottom:1px solid #e3def3;padding:6px 6px;text-align:left;vertical-align:top}.livet th{color:var(--mute);white-space:nowrap}.livet tr.r{cursor:pointer}.livet tr.r:hover{background:var(--acc2)}.livet .on{color:#1a7f3c;font-weight:600}.livet .off{color:#b3261e;font-weight:600}.livet .sub{color:#2e7d4f;font-weight:600}.livet .aw{color:#c26a00;font-weight:600}
+.mchip{display:inline-block;font-size:.76rem;border-radius:6px;padding:1px 6px;margin:1px 3px 1px 0;background:var(--acc2);color:var(--acc);white-space:nowrap}.mchip.w{background:#fff3e6;color:#b5562a}.mchip.b{background:#fdecea;color:#b3261e}.mchip.x{text-decoration:line-through;opacity:.55}
+.mest{max-width:270px;font-size:.82rem;line-height:1.42}.mest .st2{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+#medlg{position:fixed;inset:0;z-index:32;background:rgba(20,14,48,.55);display:flex;align-items:center;justify-content:center;padding:14px}#medlg .in{background:#fff;color:var(--ink);border-radius:16px;max-width:740px;width:100%;max-height:88vh;overflow:auto}#medlg .dh{position:sticky;top:0;background:#fff;border-bottom:1px solid var(--line);padding:12px 16px;display:flex;align-items:center;gap:8px;z-index:2}#medlg .dh h2{flex:1;margin:0}#medlg .db{padding:12px 16px 20px}#medlg .qa{border-top:1px solid var(--line);padding:8px 0}#medlg .qa p{margin:3px 0}#medlg .txt{background:var(--acc2);border-radius:10px;padding:8px 10px;margin:4px 0;white-space:pre-wrap}
 #logov{position:fixed;inset:0;z-index:25;background:rgba(20,14,48,.93);overflow:auto;padding:16px 12px 40px}
 #logov .in{max-width:720px;margin:0 auto;display:flex;flex-direction:column;gap:10px}
 #logov h2{color:#fff}#logov .msg{max-width:92%}
@@ -2874,7 +2880,7 @@ function renderSetup(app){
   const st={ok:saved.ok||'',warn:saved.warn||[]};
   const cm0=saved.cm||'paste';
   const back=`<p class="backbar"><button class="btn ghost small" type="button" data-go="hub">← 돌아가기</button></p>`;
-  const NAV=[['link-a','🔗','활동 링크'],['link-e','📝','평가용 링크'],['x','📖','해설 보기'],['form','📮','구글폼 등록','학생 답이 선생님께 모이는 제출함 연결']].concat(ME?[['live','📡','실시간 접속']]:[]);
+  const NAV=[['link-a','🔗','활동 링크'],['link-e','📝','평가용 링크'],['x','📖','해설 보기']].concat(ME?[['live','📡','실시간 · 채점','접속·제출·채점·생기부 한 화면 확인']]:[['form','📮','구글폼 등록','학생 답이 선생님께 모이는 제출함 연결']]);
   const cfg=meCfg();
   app.innerHTML=`
   <header class="top"><h1>🎹 음악감상멘토 클라라 <small>음악의 느낌을 천천히 함께 따라가봐요.</small></h1></header>
@@ -2918,7 +2924,35 @@ function renderSetup(app){
     <section class="card" id="out" hidden></section>
   </div>
   <div class="view" id="v-x" hidden>${back}<div id="xOut"></div></div>
-  <div class="view" id="v-form" hidden>${back}
+  ${ME?`<div class="view" id="v-live" hidden>${back}
+    <section class="card" id="liveSec">
+      <h2>📡 실시간 접속 · 제출 · 채점</h2>
+      <p class="row"><select id="lvCard" aria-label="곡" style="flex:1 1 180px;width:auto"></select><input id="lvQ" type="search" placeholder="학번·이름 찾기" aria-label="찾기" style="flex:1 1 130px;width:auto"><select id="lvSort" aria-label="정렬" style="width:auto"><option value="sid">학번순</option><option value="score">점수 높은 순</option><option value="sus">기록 많은 순</option></select><button class="btn ghost small" id="lvGo" type="button">새로 고침</button><button class="btn ghost small" id="lvStop" type="button" hidden>멈추기</button></p>
+      <div class="metabs" id="lvCls"></div>
+      <div class="mesum" id="lvSum"></div>
+      <p class="row" id="lvAct" hidden><button class="btn ghost small" id="lvCopy" type="button">표 복사 (엑셀·생기부 포함)</button><button class="btn ghost small" id="lvCsv" type="button">CSV 받기</button></p>
+      <div id="liveBox" style="overflow-x:auto" class="hint">${cfg.lvId?'곡을 고르고 [새로 고침]을 누르세요.':'아래 [시트 연결 설정]에 웹 앱 주소를 넣으면 실시간 접속과 제출·채점을 한 화면에서 볼 수 있어요.'}</div>
+      <details id="lvClean" hidden style="margin-top:12px"><summary class="hint">이 곡 기록 정리 (접속 · 제출 지우기)</summary>
+        <p class="row"><button class="btn ghost small" id="lvClr" type="button">접속 기록만 지우기 (제출 답안 유지)</button></p>
+        <p class="hint">제출 기록을 지우기 전에는 먼저 [표 복사]나 [CSV 받기]로 결과를 저장해 두세요.</p>
+        <p class="row"><input id="lvDelIn" type="text" placeholder="제출까지 지우려면 '삭제' 입력" style="width:auto;flex:1 1 180px"><button class="btn small" id="lvClrSub" type="button" style="background:#b3261e">이 곡 제출 기록 전체 지우기</button></p>
+      </details>
+    </section>
+    <section class="card" id="meCardSec"><details><summary><b>🃏 정답 카드 보관함</b> <span class="hint">이 기기에서 만든 곡·예시 카드는 자동 저장돼요</span></summary>
+      <div id="meCards" style="margin:6px 0"></div>
+      <textarea id="meCardIn" rows="3" placeholder='다른 기기에서 만든 곡이면 정답 포함 카드({"v":2,"id":"...","key":{...}})를 붙여 넣으세요'></textarea>
+      <p class="row"><button class="btn ghost small" id="meAddC" type="button">정답 카드 추가</button></p>
+    </details></section>
+    <section class="card" id="meSec"><details${cfg.lvId?'':' open'}><summary><b>⚙️ 시트 연결 설정 (구글폼 없이 접속+제출 통합)</b> <span class="hint">이 기기에 저장돼요. 처음 한 번만</span></summary>
+      <label class="lbl" for="lvUrl">웹 앱 주소</label><input id="lvUrl" type="url" placeholder="https://script.google.com/macros/s/.../exec">
+      <label class="lbl" for="lvKey">조회 비밀번호 (앱스스크립트에 정한 것)</label><input id="lvKey" type="password" autocomplete="off">
+      <p class="row"><button class="btn ghost small" id="lvSave" type="button">저장하고 연결 확인</button></p><p class="hint" id="lvMsg"></p>
+      <details><summary class="hint">처음 설정 · 업데이트 방법</summary><ol class="steps hint">
+        <li>새 구글 시트를 만들고 [확장 프로그램 → Apps Script]를 엽니다.</li>
+        <li><a href="https://github.com/eumflix/clara/blob/main/me/clara-live.gs" target="_blank" rel="noopener">clara-live.gs</a> 최신 내용을 모두 복사해 붙여 넣고, 맨 위 <code>KEY</code>에 비밀번호를 정해 적은 뒤 저장합니다. (<code>접속</code>·<code>제출</code> 탭이 저절로 만들어져 구글폼이 필요 없어요.)</li>
+        <li>[배포 → 새 배포 → 웹 앱], 실행: 나, 액세스: 모든 사용자 → 배포 → 권한 허용. (기존 스크립트를 새 판으로 바꿀 때는 [배포 → 배포 관리 → 연필(수정) → 새 버전 → 배포])</li>
+        <li>나온 웹 앱 주소와 비밀번호를 위에 넣고 [저장하고 연결 확인]을 누릅니다.</li></ol></details></details></section>
+  </div>`:`<div class="view" id="v-form" hidden>${back}
     <section class="card">
       <h2>제출함 연결 (구글폼)</h2>
       <p><b>왜 필요한가요?</b> 클라라는 학생 답을 서버에 저장하지 않아요. 학생이 [제출]을 누르면 선생님의 구글폼(응답 시트)으로 답이 모이고, 채점실에서 그 시트를 읽어 채점·확인합니다. 제출함을 연결해야 학생 답이 선생님께 도착해요.</p>
@@ -2930,36 +2964,25 @@ function renderSetup(app){
       <input id="fUrl" type="url" placeholder="https://docs.google.com/forms/d/..." value="${esc(saved.f||'')}">
       <p id="fMsg" class="hint"></p>
     </section>
-  </div>
-  ${ME?`<div class="view" id="v-live" hidden>${back}
-    <section class="card" id="liveSec"><h2>📡 실시간 접속</h2><p class="row"><select id="lvCard"></select><button class="btn ghost small" id="lvGo" type="button">보기</button><button class="btn ghost small" id="lvStop" type="button" hidden>멈추기</button></p><div id="liveBox" class="hint">${cfg.lvId?'곡을 고르고 [보기]를 누르세요.':'아래 [실시간 접속 설정]에 주소를 넣으면 쓸 수 있어요.'}</div></section>
-    <section class="card" id="meSec"><details${cfg.lvId?'':' open'}><summary><b>⚙️ 실시간 접속 설정</b> <span class="hint">이 기기에 저장돼요. 처음 한 번만</span></summary>
-      <label class="lbl" for="lvUrl">웹 앱 주소</label><input id="lvUrl" type="url" placeholder="https://script.google.com/macros/s/.../exec">
-      <label class="lbl" for="lvKey">조회 비밀번호 (앱스스크립트에 정한 것)</label><input id="lvKey" type="password" autocomplete="off">
-      <p class="row"><button class="btn ghost small" id="lvSave" type="button">저장하고 연결 확인</button></p><p class="hint" id="lvMsg"></p>
-      <details><summary class="hint">처음 설정 방법</summary><ol class="steps hint">
-        <li>새 구글 시트를 만들고 [확장 프로그램 → Apps Script]를 엽니다.</li>
-        <li><a href="https://github.com/eumflix/clara/blob/main/me/clara-live.gs" target="_blank" rel="noopener">clara-live.gs</a> 내용을 모두 복사해 붙여 넣고, 맨 위 <code>KEY</code>에 비밀번호를 정해 적은 뒤 저장합니다.</li>
-        <li>[배포 → 새 배포 → 웹 앱], 실행: 나, 액세스: 모든 사용자 → 배포 → 권한 허용.</li>
-        <li>나온 웹 앱 주소와 비밀번호를 위에 넣고 [저장하고 연결 확인]을 누릅니다.</li></ol></details></details></section>
-  </div>`:''}`;
+  </div>`}`;
 
   /* ---------- 공통 상태 ---------- */
   const cm=()=>(document.querySelector('input[name=cm]:checked')||{}).value||'paste';
   const hs=s=>{ let h=5381; for(let i=0;i<s.length;i++) h=((h*33)^s.charCodeAt(i))>>>0; return h.toString(36); };
   const sig=()=>cm()==='lib'?'lib:'+$('#lib').value:'c:'+hs($('#cardIn').value.replace(/\s+/g,''));
-  const persist=()=>lsSet('clara-setup',{f:$('#fUrl').value.trim(),cm:cm(),card:$('#cardIn').value,t:parseInt($('#tmin').value,10)||0,xmode:$('#xmode').value,ok:st.ok,warn:st.warn});
+  const persist=()=>lsSet('clara-setup',{f:$('#fUrl')?$('#fUrl').value.trim():(saved.f||''),cm:cm(),card:$('#cardIn').value,t:parseInt($('#tmin').value,10)||0,xmode:$('#xmode').value,ok:st.ok,warn:st.warn});
   const cardName=()=>{ if(cm()==='lib') return ((LIBRARY.find(l=>l.k===$('#lib').value)||{}).name||'').replace(/^예시:\s*/,'');
     const c=readCardBox(); if(!c) return ''; const i=c.info||{}; return [i.composer,i.piece].filter(Boolean).join(' · ')||c.id||''; };
   const cardId=()=>cm()==='lib'?$('#lib').value:((readCardBox()||{}).id||'');
-  const base=location.href.split(/[?#]/)[0];
+  const base=location.href.split(/[?#]/)[0], studentBase=base.replace(/\/me\/(?:index\.html)?$/,'/');
 
   /* ---------- 화면 이동 (같은 탭) ---------- */
-  const VIEWS=['card','chk','hub','link-a','link-e','x','form'].concat(ME?['live']:[]);
+  const VIEWS=['card','chk','hub','link-a','link-e','x'].concat(ME?['live']:['form']);
   const routeOf=()=>{ const m=location.hash.match(/^#\/([\w-]+)/); return m?m[1]:'card'; };
   const show=v=>{
     if(!VIEWS.includes(v)) v='card';
     if(!['card','chk','form','live'].includes(v)&&!st.ok){ v='card'; history.replaceState(null,'','#/card'); }
+    app.classList.toggle('wide',v==='live');
     document.querySelectorAll('#app .view').forEach(d=>d.hidden=true);
     $('#'+(v.startsWith('link-')?'v-link':'v-'+v)).hidden=false;
     if(v!=='live'&&liveWatch.iv){ clearInterval(liveWatch.iv); liveWatch.iv=0; if($('#lvStop')) $('#lvStop').hidden=true; }
@@ -2976,6 +2999,7 @@ function renderSetup(app){
   /* ---------- 1. 곡 카드 + 음원 확인 ---------- */
   const setReady=on=>{ $('#toHub').disabled=!on; };
   const doneCheck=(c,warn)=>{ st.ok=sig(); st.warn=(warn||[]).slice(); persist();
+    if(ME&&c&&c.id&&c.key) meSaveCard(c);
     $('#chkMsg').innerHTML='<span class="ok">✓ 모든 부분의 음원이 재생되는 것을 확인했어요.</span>';
     $('#chkWarn').innerHTML=st.warn.map(w=>`<p class="err">⚠ ${esc(w)}</p>`).join(''); setReady(true);
     /* 알릴 것이 없으면 잠깐 보여 준 뒤 허브로 넘어간다. 알릴 것(녹음 교체·MIDI·구간 조정)이 있으면 읽고 [다음 →]을 누르게 둔다 */
@@ -3008,7 +3032,7 @@ function renderSetup(app){
   $('#chkSec').addEventListener('click',e=>{ if(e.target.closest('[data-refind]')) checkNow(); });
   manualRecheck.fn=quiet=>{ touched=true; if(!quiet) toast('골라 주신 녹음이 재생되는지 확인하고 있어요.'); checkNow().then(()=>{ if(sig()===st.ok){ toast('✓ 확인됐어요. [다음 →]을 누르세요.'); $('#chkMsg').scrollIntoView({block:'center',behavior:'smooth'}); } }); };
   $('#toHub').onclick=async()=>{ if(sig()!==st.ok){ await checkNow(); if(sig()!==st.ok) return; } go('hub'); };
-  $('#resetSetup').onclick=()=>{ if(!confirm('입력한 폼 주소·카드·설정을 모두 지우고 처음부터 할까요?')) return; lsDel('clara-setup'); lsDel('clara-wait'); location.href=location.pathname; };
+  $('#resetSetup').onclick=()=>{ if(!confirm(ME?'입력한 카드·시간 설정을 지우고 처음부터 할까요? (시트 연결 설정은 유지돼요)':'입력한 폼 주소·카드·설정을 모두 지우고 처음부터 할까요?')) return; lsDel('clara-setup'); lsDel('clara-wait'); location.href=location.pathname; };
   $('#cpPrompt').onclick=()=>copyText(CARD_PROMPT,'요청문을 복사했어요. Claude에게 붙여넣고 곡명을 적어 보내세요.');
   document.querySelectorAll('input[name=cm]').forEach(r=>r.addEventListener('change',()=>{ persist(); checkNow(); }));
   $('#lib').addEventListener('change',()=>{ if(cm()==='lib'){ persist(); checkNow(); } });
@@ -3043,13 +3067,14 @@ function renderSetup(app){
   document.addEventListener('visibilitychange',backHere); window.addEventListener('focus',backHere); window.addEventListener('pageshow',e=>{ if(e.persisted) backHere(); });
 
   /* ---------- 2. 허브 (버튼 배치는 늘 같다) ---------- */
-  const formOk=()=>{ const f=parseForm($('#fUrl').value.trim()); return !!(f&&(f.entry||ENTRY_DEFAULT)); };
+  const formOk=()=>{ const el=$('#fUrl'); if(!el) return false; const f=parseForm(el.value.trim()); return !!(f&&(f.entry||ENTRY_DEFAULT)); };
+  const subOk=()=>ME?!!meCfg().lvId:formOk();
   const drawHub=()=>{ const c=cm()==='paste'?readCardBox():null, n=c&&c.sections?c.sections.length:0;
     $('#hubCard').innerHTML=`<h2>지금 카드</h2><p><b>${esc(cardName()||'(이름 없음)')}</b>${n?` · ${n}부분`:''}</p>
       <ul class="stat">
         <li>${sig()===st.ok?'<span class="ok">✓</span> 음원 확인됨':'<span class="warn">!</span> 카드가 바뀌었어요. 링크를 만들 때 음원을 다시 확인해요.'}</li>
-        <li>${formOk()?'<span class="ok">✓</span> 제출함(구글폼) 연결됨':'<span class="warn">!</span> 제출함이 연결되지 않았어요. 지금 만드는 링크는 미리보기용이에요(학생 답이 제출되지 않아요).'}</li>
-        ${ME?`<li>${meCfg().lvId?'<span class="ok">✓</span> 실시간 접속 연결됨':'<span class="warn">!</span> 실시간 접속을 아직 설정하지 않았어요.'}</li>`:''}
+        ${ME?`<li>${meCfg().lvId?'<span class="ok">✓</span> 실시간·제출 시트 연결됨 (구글폼 없이 시트로 바로 제출돼요)':'<span class="warn">!</span> 실시간·제출 시트가 연결되지 않았어요. [실시간 · 채점]에서 설정해 주세요.'}</li>`
+          :`<li>${formOk()?'<span class="ok">✓</span> 제출함(구글폼) 연결됨':'<span class="warn">!</span> 제출함이 연결되지 않았어요. 지금 만드는 링크는 미리보기용이에요(학생 답이 제출되지 않아요).'}</li>`}
       </ul>
       <p class="row"><button class="btn ghost small" type="button" data-go="card">곡 바꾸기</button>${c?'<button class="btn ghost small" id="dlC" type="button">학생용 카드 파일 받기</button>':''}</p>
       ${c?'<p class="hint">학생용 카드 파일: 저장소의 <code>cards/</code> 폴더에 올리면 [준비된 카드]로 고를 수 있고 짧은 영구 링크가 돼요. 정답이 빠진 파일이라 공개돼도 안전해요(대신 제출 뒤 바로 해설은 나오지 않아요).</p>':''}`;
@@ -3067,25 +3092,25 @@ function renderSetup(app){
     $('#xmWrap').hidden=mode==='e'; $('#make').textContent=(mode==='e'?'평가용':'활동')+' 링크 만들기'; };
   const make=async()=>{
     const mode=linkMode, out=$('#out'); out.hidden=false;
-    const f=parseForm($('#fUrl').value.trim()), t=Math.max(0,Math.min(120,parseInt($('#tmin').value,10)||0));
+    const f=(!ME&&$('#fUrl'))?parseForm($('#fUrl').value.trim()):null, t=Math.max(0,Math.min(120,parseInt($('#tmin').value,10)||0));
     const xmode=mode==='e'?'l':$('#xmode').value; persist();
     const p=new URLSearchParams();
     $('#make').disabled=true;
     try{
       if(sig()!==st.ok){ out.innerHTML='<p class="hint">카드가 바뀌어 음원을 다시 확인하는 중…</p>'; await checkNow(); if(sig()!==st.ok){ out.innerHTML='<p class="err">음원 확인을 마치지 못했어요. [곡 바꾸기]에서 음원 확인을 먼저 마쳐 주세요.</p><p><button class="btn ghost small" type="button" data-go="card">곡 카드로 가기</button></p>'; return; } }
       if(cm()==='lib') p.set('k',$('#lib').value);
-      else{ const full=readCardBox(); let sc=studentCard(full);
+      else{ const full=readCardBox(); if(ME&&full&&full.key) meSaveCard(full); let sc=studentCard(full);
         if(xmode!=='l'&&checkCard(full,true).length===0) sc.xk=await seal(revealKey(full),full.id);
         p.set('c',await pack(sc)); }
     } finally { $('#make').disabled=false; }
-    if(f){ p.set('f',f.id); const en=f.entry; if(en&&!(ENTRY_DEFAULT&&en.sid===ENTRY_DEFAULT.sid&&en.nm===ENTRY_DEFAULT.nm&&en.data===ENTRY_DEFAULT.data)) p.set('e',[en.sid,en.nm,en.data].join('.')); }
+    if(!ME&&f){ p.set('f',f.id); const en=f.entry; if(en&&!(ENTRY_DEFAULT&&en.sid===ENTRY_DEFAULT.sid&&en.nm===ENTRY_DEFAULT.nm&&en.data===ENTRY_DEFAULT.data)) p.set('e',[en.sid,en.nm,en.data].join('.')); }
     if(t) p.set('t',t);
     if(mode==='e') p.set('m','e');
     if(xmode==='l') p.set('h','l');
     if(ME&&meCfg().lvId) p.set('lv',meCfg().lvId);
-    const link=base+'?'+p.toString();
+    const link=studentBase+'?'+p.toString();
     out.innerHTML=`<h2>${mode==='e'?'평가용 링크':'활동 링크'}</h2>
-      ${formOk()?'':'<p class="warn">제출함이 연결되지 않아 <b>미리보기용</b> 링크입니다. 학생 답이 제출되지 않아요. [구글폼 등록]에서 연결해 주세요.</p>'}
+      ${subOk()?'':`<p class="warn">${ME?'실시간·제출 시트가 연결되지 않아 <b>미리보기용</b> 링크입니다. 학생 답이 제출되지 않아요. [실시간 · 채점]에서 웹 앱 주소를 연결해 주세요.':'제출함이 연결되지 않아 <b>미리보기용</b> 링크입니다. 학생 답이 제출되지 않아요. [구글폼 등록]에서 연결해 주세요.'}</p>`}
       ${st.warn.map(w=>`<p class="err">⚠ ${esc(w)}</p>`).join('')}
       <textarea readonly rows="3" id="lnk">${esc(link)}</textarea>
       <p class="row"><button class="btn" id="cpL" type="button">링크 복사</button><button class="btn" id="qrL" type="button">QR 코드</button><a class="btn ghost" id="opL" href="${esc(link+'&test=1')}" target="clara-preview" rel="noopener">미리보기 (새 탭)</a></p>
@@ -3096,7 +3121,7 @@ function renderSetup(app){
     if(link.length>300) shortenUrl(link).then(sh=>{ if(!$('#lnk')) return;
       if(sh){ cur=sh; $('#lnk').value=sh; $('#lnH').textContent='짧은 링크로 줄였어요 ('+sh.length+'자). 외부 단축 서비스를 쓰므로 오래 두고 쓸 곡은 저장소에 올려 주세요.'; }
       else $('#lnH').textContent='링크 길이 '+link.length+'자 — 줄이지 못했어요. 길어서 QR이 촘촘하니 화면을 크게 띄우거나 게시판에 올려 주세요.'; });
-    if(ME){ const id=cardId(); if(id){ const c=meCfg(); c.cards=[id].concat((c.cards||[]).filter(x=>x!==id)).slice(0,10); lsSet('clara-me',c); } }
+    if(ME){ const id=cardId(); if(id){ const c=meCfg(); c.cards=[id].concat((c.cards||[]).filter(x=>x!==id)).slice(0,20); lsSet('clara-me',c); } }
     out.scrollIntoView({behavior:'smooth'});
   };
   $('#make').onclick=make;
@@ -3106,11 +3131,15 @@ function renderSetup(app){
     if(cm()==='lib'){ box.innerHTML='<section class="card"><h2>해설</h2><p class="hint">준비된 카드에는 정답이 들어 있지 않아 해설이 없어요. 새 곡 카드를 만들면 해설과 채점을 쓸 수 있어요.</p></section>'; return; }
     const full=readCardBox();
     if(!full||checkCard(full,true).length){ box.innerHTML='<section class="card"><h2>해설</h2><p class="hint">카드에 정답 번호가 없어 해설을 만들 수 없어요.</p></section>'; return; }
-    const K=revealKey(full), x=base+'?x='+(await pack(K));
+    if(ME) meSaveCard(full);
+    const K=revealKey(full), x=studentBase+'?x='+(await pack(K));
     box.innerHTML=`<section class="card"><h2>해설 공개 링크</h2><p class="hint">활동이 모두 끝난 뒤 학생에게 주세요. 학생이 같은 기기로 열면 자기 답과 해설을 비교해 볼 수 있어요. 활동 링크를 '제출하면 바로'로 만들었으면 학생은 제출 뒤 바로 해설을 봐요.</p>
       <textarea readonly rows="2" id="xl">${esc(x)}</textarea><p class="row"><button class="btn ghost" id="cpX" type="button">해설 링크 복사</button><button class="btn ghost" id="qrX" type="button">QR 코드</button></p><p class="hint" id="xlH"></p></section>
-      <section class="card"><h2>채점</h2><p class="hint">정답이 든 카드를 복사해 클라라 채점실의 [정답 카드]에 한 번 붙여 넣으세요. 제출함 응답 시트를 불러오면 바로 채점돼요.</p>
-      <p class="row"><button class="btn ghost" id="cpK" type="button">채점용 카드 복사</button><a class="btn ghost" href="${esc(GRADER_URL)}" target="_blank" rel="noopener">클라라 채점실 열기</a></p></section>
+      <section class="card"><h2>채점 · 생기부 초안</h2>${ME
+        ?`<p class="hint">개인 페이지에서는 [실시간 · 채점]에서 바로 소리 문항 채점, 서술 답안, 생기부(세특) 초안 2~3줄 정리·엑셀 복사를 쓸 수 있어요. Claude 서술 판정이 필요하면 클라라 채점실에서도 같은 시트를 불러올 수 있어요.</p>
+          <p class="row"><button class="btn" type="button" data-go="live">📡 실시간 · 채점 열기</button><button class="btn ghost" id="cpK" type="button">채점용 카드 복사</button><a class="btn ghost" href="${esc(GRADER_URL)}" target="_blank" rel="noopener">클라라 채점실 (Claude)</a></p>`
+        :`<p class="hint">정답이 든 카드를 복사해 채점실의 [정답 카드]에 한 번 붙여 넣으세요. 제출함 응답 시트를 불러오면 소리 문항 채점과 생기부(세특) 초안 2~3줄이 함께 정리돼요.</p>
+          <p class="row"><button class="btn ghost" id="cpK" type="button">채점용 카드 복사</button><a class="btn ghost" href="${esc(GRADER_URL)}" target="_blank" rel="noopener">클라라 채점실 열기 (Claude)</a><a class="btn ghost" href="teacher/grader.html" target="_blank" rel="noopener">웹 채점실 열기 (파일·붙여넣기)</a></p>`}</section>
       <div id="xPrev"></div>`;
     let cur=x;
     $('#cpX').onclick=()=>copyText(cur,'해설 링크를 복사했어요.'); $('#qrX').onclick=()=>openQrPopup(cur);
@@ -3121,19 +3150,23 @@ function renderSetup(app){
     pv.querySelectorAll('.hint').forEach(h=>{ if(/내 답이 없어/.test(h.textContent)) h.remove(); });
   };
 
-  /* ---------- 3-3. 구글폼 등록 ---------- */
-  $('#fUrl').oninput=()=>{ const f=parseForm($('#fUrl').value); $('#fMsg').textContent=!$('#fUrl').value.trim()?'':!f?'폼 주소를 알아볼 수 없어요.':(f.entry||ENTRY_DEFAULT)?'✓ 연결할 수 있는 주소예요. 이제 [← 돌아가기]를 누르세요.':'이 주소만으로는 칸 번호를 알 수 없어요. 미리 채워진 링크를 붙여넣어 주세요.'; persist(); };
-  $('#fMsg').textContent=''; { const f=parseForm($('#fUrl').value); if($('#fUrl').value.trim()) $('#fMsg').textContent=!f?'폼 주소를 알아볼 수 없어요.':(f.entry||ENTRY_DEFAULT)?'✓ 연결된 주소예요.':'이 주소만으로는 칸 번호를 알 수 없어요. 미리 채워진 링크를 붙여넣어 주세요.'; }
-  const pasteF=async()=>{
-    try{ const t=(await navigator.clipboard.readText()).trim(); if(!t||!parseForm(t)){ toast('복사한 내용이 폼 주소가 아니에요. 새 폼의 주소창 주소를 복사해 주세요.'); return; } $('#fUrl').value=t; $('#fUrl').oninput(); toast('폼 주소를 넣었어요.'); }
-    catch(e){ $('#fUrl').focus(); toast('아래 칸을 누르고 붙여넣기(Ctrl+V) 해 주세요.'); } };
-  if($('#pasteF')) $('#pasteF').onclick=pasteF;
-  let formWaiting=false;
-  if($('#mkCopy')) $('#mkCopy').addEventListener('click',()=>{ formWaiting=true; });
-  document.addEventListener('visibilitychange',()=>{ if(!document.hidden&&formWaiting&&!$('#v-form').hidden&&$('#pasteF')&&!parseForm($('#fUrl').value)){ $('#pasteF').classList.add('pulse'); $('#pasteF').scrollIntoView({block:'center',behavior:'smooth'}); toast('새 폼 주소를 복사했다면 [복사한 주소 붙여넣기]를 누르세요.'); } });
+  /* ---------- 3-3. 구글폼 등록 (일반 배포판 전용) ---------- */
+  if(!ME&&$('#fUrl')){
+    $('#fUrl').oninput=()=>{ const f=parseForm($('#fUrl').value); $('#fMsg').textContent=!$('#fUrl').value.trim()?'':!f?'폼 주소를 알아볼 수 없어요.':(f.entry||ENTRY_DEFAULT)?'✓ 연결할 수 있는 주소예요. 이제 [← 돌아가기]를 누르세요.':'이 주소만으로는 칸 번호를 알 수 없어요. 미리 채워진 링크를 붙여넣어 주세요.'; persist(); };
+    $('#fMsg').textContent=''; { const f=parseForm($('#fUrl').value); if($('#fUrl').value.trim()) $('#fMsg').textContent=!f?'폼 주소를 알아볼 수 없어요.':(f.entry||ENTRY_DEFAULT)?'✓ 연결된 주소예요.':'이 주소만으로는 칸 번호를 알 수 없어요. 미리 채워진 링크를 붙여넣어 주세요.'; }
+    const pasteF=async()=>{
+      try{ const t=(await navigator.clipboard.readText()).trim(); if(!t||!parseForm(t)){ toast('복사한 내용이 폼 주소가 아니에요. 새 폼의 주소창 주소를 복사해 주세요.'); return; } $('#fUrl').value=t; $('#fUrl').oninput(); toast('폼 주소를 넣었어요.'); }
+      catch(e){ $('#fUrl').focus(); toast('아래 칸을 누르고 붙여넣기(Ctrl+V) 해 주세요.'); } };
+    if($('#pasteF')) $('#pasteF').onclick=pasteF;
+    let formWaiting=false;
+    if($('#mkCopy')) $('#mkCopy').addEventListener('click',()=>{ formWaiting=true; });
+    document.addEventListener('visibilitychange',()=>{ if(!document.hidden&&formWaiting&&!$('#v-form').hidden&&$('#pasteF')&&!parseForm($('#fUrl').value)){ $('#pasteF').classList.add('pulse'); $('#pasteF').scrollIntoView({block:'center',behavior:'smooth'}); toast('새 폼 주소를 복사했다면 [복사한 주소 붙여넣기]를 누르세요.'); } });
+  }
 
-  /* ---------- 3-4. 실시간 접속 (개인 페이지) ---------- */
-  const liveView=()=>{ liveCards(); const id=cardId(); if(id&&$('#lvCard')){ if(![...$('#lvCard').options].some(o=>o.value===id)) $('#lvCard').insertAdjacentHTML('beforeend',`<option value="${esc(id)}">${esc(id)}</option>`); $('#lvCard').value=id; }
+  /* ---------- 3-4. 실시간 접속 · 제출 · 채점 (개인 페이지 /me/) ---------- */
+  const liveView=()=>{ const cur=readCardBox(); if(cur&&cur.id&&cur.key) meSaveCard(cur);
+    renderMeCards(); liveCards(); const id=cardId();
+    if(id&&$('#lvCard')){ if(![...$('#lvCard').options].some(o=>o.value===id)) $('#lvCard').insertAdjacentHTML('beforeend',`<option value="${esc(id)}">${esc(meSongLabel(id))}</option>`); $('#lvCard').value=id; }
     if(meCfg().lvId) liveWatch($('#lvCard').value); };
   if(ME){
     $('#lvUrl').value=cfg.lvUrl||''; $('#lvKey').value=cfg.key||'';
@@ -3141,9 +3174,21 @@ function renderSetup(app){
       if(!m){ $('#lvMsg').textContent='웹 앱 주소(…/exec)를 붙여 넣어 주세요.'; return; }
       const c=Object.assign(meCfg(),{lvUrl:u,lvId:m[1],key:$('#lvKey').value}); lsSet('clara-me',c);
       $('#lvMsg').textContent='확인하는 중…'; const r=await liveFetch('');
-      $('#lvMsg').textContent=r&&r.ok?'✓ 연결됐어요. 이제 만드는 링크에 실시간 접속 신호가 들어가요.':r&&r.err==='key'?'연결은 되지만 비밀번호가 맞지 않아요.':'연결하지 못했어요. 주소와 배포 설정(액세스: 모든 사용자)을 확인해 주세요.'; liveCards(); };
+      $('#lvMsg').textContent=r&&r.ok?(r.v>=2?'✓ 연결됐어요. 이제 구글폼 없이 이 시트로 실시간 접속과 답안 제출이 모두 모여요.':'⚠ 연결됐지만 예전 스크립트예요. 최신 clara-live.gs로 바꾸고 [새 버전]으로 다시 배포하면 제출·채점까지 통합돼요.'):r&&r.err==='key'?'연결은 되지만 비밀번호가 맞지 않아요.':'연결하지 못했어요. 주소와 배포 설정(액세스: 모든 사용자)을 확인해 주세요.';
+      if(r&&r.ok){ liveCards(r.cards); liveWatch($('#lvCard').value); } };
     $('#lvGo').onclick=()=>liveWatch($('#lvCard').value);
+    $('#lvCard').onchange=()=>{ LIVE_STATE.cls='전체'; liveWatch($('#lvCard').value); };
+    $('#lvQ').oninput=()=>liveDrawFromState();
+    $('#lvSort').onchange=()=>liveDrawFromState();
     $('#lvStop').onclick=()=>{ clearInterval(liveWatch.iv); liveWatch.iv=0; $('#lvStop').hidden=true; };
+    $('#lvCopy').onclick=()=>meCopyTable();
+    $('#lvCsv').onclick=()=>meDownloadCsv();
+    $('#meAddC').onclick=async()=>{
+      const t=$('#meCardIn').value.trim(); if(!t){ toast('정답 카드를 붙여 넣어 주세요.'); return; }
+      let c=null; try{ const m=t.match(/#card=([A-Za-z0-9_-]+)/); c=m?await unpack(m[1]):JSON.parse(t.replace(/^[^{]*/,'').replace(/[^}]*$/,'')); }catch(e){}
+      if(!c||!c.id||!c.key||!Object.keys(c.key).length){ toast('정답(key)이 든 원본 카드 JSON을 붙여 넣어 주세요.'); return; }
+      meSaveCard(c); $('#meCardIn').value=''; renderMeCards(); liveCards(); liveDrawFromState(); toast(`'${c.id}' 정답 카드를 저장했어요.`);
+    };
   }
 
   /* ---------- 시작 ---------- */
@@ -3162,27 +3207,294 @@ function renderSetup(app){
     $('#chkMsg').innerHTML='<span class="ok">✓ 음원을 확인한 카드예요.</span>'; $('#chkWarn').innerHTML=st.warn.map(w=>`<p class="err">⚠ ${esc(w)}</p>`).join(''); setReady(true); }
   else if(r0==='chk'&&(cm()==='lib'||readCardBox())) checkNow();
 }
-function liveCards(){ const sel=$('#lvCard'); if(!sel) return; const cs=meCfg().cards||[]; const cur=sel.value;
-  sel.innerHTML='<option value="">모든 곡</option>'+cs.map(c=>`<option value="${esc(c)}">${esc(c)}</option>`).join(''); if(cur) sel.value=cur; }
+
+/* ---------- 개인 페이지(/me/) 통합 채점 · 생기부 초안 ---------- */
+const ME_LIB={};
+const LIVE_STATE={cls:'전체',card:'',data:null,view:[]};
+function meSaveCard(c){
+  if(!c||!c.id||!c.key) return;
+  const cfg=meCfg(), map=Object.assign({},cfg.cardMap||{});
+  map[c.id]={v:c.v||2,id:c.id,info:c.info||{},sections:(c.sections||[]).map(s=>{const o={m:s.m};if(secMidi(s))o.midi=1;return o;}),skip:c.skip||[],key:c.key};
+  const order=[c.id].concat((cfg.cards||[]).filter(x=>x!==c.id)).slice(0,25);
+  Object.keys(map).forEach(k=>{ if(!order.includes(k)&&Object.keys(map).length>30) delete map[k]; });
+  cfg.cardMap=map; cfg.cards=order; lsSet('clara-me',cfg);
+}
+function meCardOf(id){ const m=(meCfg().cardMap)||{}; return m[id]||ME_LIB[id]||null; }
+function meSongLabel(id){
+  const c=meCardOf(id), inf=(c&&c.info)||{};
+  if(inf.piece) return `${inf.composer?inf.composer.split(/\s+/).pop()+' ':''}${inf.piece}`;
+  const lib=LIBRARY.find(l=>l.k===id); return lib?lib.name.replace(/^예시:\s*/,''):id;
+}
+async function meEnsureCards(ids){
+  let got=0;
+  await Promise.all((ids||[]).filter(id=>id&&!meCardOf(id)&&LIBRARY.some(l=>l.k===id)).map(async id=>{
+    try{ const r=await fetch('cards/'+encodeURIComponent(id)+'.json',{cache:'no-cache'}); if(r.ok){ const c=await r.json(); if(c&&c.key){ ME_LIB[id]=c; got=1; } } }catch(e){}
+  }));
+  return got;
+}
+function renderMeCards(){
+  const box=$('#meCards'); if(!box) return;
+  const map=(meCfg().cardMap)||{}, ids=Object.keys(map);
+  box.innerHTML=ids.length?ids.map(id=>{ const c=map[id], inf=c.info||{}; return `<p class="row" style="margin:4px 0"><span style="flex:1"><b>${esc(id)}</b> · ${esc(inf.composer||'')} ${esc(inf.piece||'')} <small class="hint">(문항 ${qList(c).filter(x=>QS[x.k].graded).length}개)</small></span><button class="btn ghost small" type="button" data-mdel="${esc(id)}">빼기</button></p>`; }).join(''):'<p class="hint">저장된 새 카드가 없어요(예시 카드 4종은 자동으로 채점돼요).</p>';
+  box.querySelectorAll('[data-mdel]').forEach(b=>b.onclick=()=>{ const cfg=meCfg(); if(cfg.cardMap){ delete cfg.cardMap[b.dataset.mdel]; lsSet('clara-me',cfg); } renderMeCards(); liveCards(); liveDrawFromState(); });
+}
+function liveCards(extra){
+  const sel=$('#lvCard'); if(!sel) return;
+  const cfg=meCfg(), all=[...new Set([].concat(extra||[],cfg.cards||[],Object.keys(cfg.cardMap||{})))].filter(Boolean);
+  if(extra&&extra.length){ cfg.cards=all.slice(0,25); lsSet('clara-me',cfg); }
+  const cur=sel.value;
+  sel.innerHTML='<option value="">모든 곡 (접속·제출 현황)</option>'+all.map(id=>`<option value="${esc(id)}">${esc(meSongLabel(id))}</option>`).join('');
+  if(cur&&all.includes(cur)) sel.value=cur;
+}
 async function liveFetch(card,extra){ const c=meCfg(); if(!c.lvUrl) return null;
   try{ const r=await fetch(c.lvUrl+'?'+new URLSearchParams(Object.assign({a:'live',card:card||'',k:c.key||''},extra||{})),{credentials:'omit'}); return await r.json(); }catch(e){ return null; } }
+
+const ME_SOUND=/셈여림|세기|크게|작게|커지|작아|여리|세게|빠르|느리|빨라|느려|템포|박자|리듬|음색|악기|피아노|바이올린|현악|관악|목관|금관|플루트|첼로|목소리|높은|낮은|음높이|음역|화음|선율|멜로디|반주|베이스|되풀이|반복|조성|장조|단조|밝은 소리|어두운 소리|떨림|트릴|스타카토|레가토|강약/;
+function meRuleLv(t){ t=String(t||'').trim(); if(t.length<5) return 0; const s=ME_SOUND.test(t), feel=/느낌|느껴|같았|같다|분위기|슬|기쁘|설레|차분|긴장|무서|편안|웅장|신나|쓸쓸|그리|평온|따뜻|차가/.test(t); return s&&feel&&t.length>=20?2:(s||feel)?1:0; }
+function meJosa(w,p){ const s=String(w||'').trim().replace(/['"〉》)\]]+$/,''), c=s.charCodeAt(s.length-1);
+  if(!(c>=0xAC00&&c<=0xD7A3)) return p[0]+'('+p[1]+')';
+  const b=(c-0xAC00)%28; if(p==='으로') return (!b||b===8)?'로':'으로';
+  return b?p[0]:p[1]; }
+function meShortSong(c,id){
+  const inf=(c&&c.info)||{};
+  const comp=String(inf.composer||'').trim().split(/\s+/).pop();
+  let pc=String(inf.piece||'').replace(/\s*\([^)]*\)/g,'').replace(/\s*처음\s*부분$/,'').replace(/\s+[A-Ga-g][#b♯♭]?(?:장조|단조)/g,'').replace(/\s+Op\.?\s*[\d-]+(?:,\s*RV\s*\d+)?/gi,'').replace(/\s+/g,' ').trim();
+  if(pc&&!/[〈《]/.test(pc)) pc=`〈${pc}〉`;
+  return [comp,pc].filter(Boolean).join(' ')||(id||'감상곡');
+}
+function meCleanPh(s,max){
+  s=String(s||'').replace(/[ㅋㅎㅠㅜ]{2,}/g,'').replace(/[~!?.]{2,}/g,' ').replace(/[^\w\s가-힣㉠-㉿·,()'"〈〉《》-]/g,' ').replace(/\s+/g,' ').trim();
+  if(!/[가-힣A-Za-z0-9]/.test(s)) return '';
+  return s.length>max?s.slice(0,max).replace(/\s+\S*$/,'').trim()||s.slice(0,max):s;
+}
+function meCleanScene(s,max){
+  s=meCleanPh(s,max+16); if(!s) return '';
+  s=s.replace(/\s*(?:것\s*같았?다|것\s*같아요?|느낌이(?:었)?다|느낌이에요|생각이\s*들었?다|장면이\s*떠올랐?다|모습이\s*떠올랐?다|떠올랐?다|보였?다|같았?다|같다|같아요|입니다|이었어요|였어요)[. ]*$/,'').trim();
+  return s.length>max?s.slice(0,max).replace(/\s+\S*$/,'').trim()||s.slice(0,max):s;
+}
+const ME_KWS=[
+  ['셈여림 변화',/셈여림|세기|크게|작게|커지|작아|여리|세게|강약/],
+  ['빠르기 변화',/빠르|느리|빨라|느려|템포|속도/],
+  ['악기 음색',/음색|악기|피아노|바이올린|첼로|현악|관악|목관|금관|플루트|오보에|트럼펫|목소리/],
+  ['선율과 음높이 흐름',/높은|낮은|음높이|음역|선율|멜로디|오르|내려|도약|계단/],
+  ['박자와 리듬감',/박자|리듬|규칙|반복|되풀이/],
+  ['화음과 반주 짜임새',/화음|반주|베이스|어울|겹쳐|짜임/]
+];
+function meAnsText(c,x){ const v=keyOf(c,x); return (QS[x.k]&&QS[x.k].opts[v-1])||''; }
+function meAutoSetuk(sub,c){
+  if(!sub) return '';
+  const song=meShortSong(c,sub.card), it=sub.it||{}, ql=c&&c.key?qList(c).filter(x=>QS[x.k].graded):[];
+  const hits=ql.filter(x=>it[x.id]&&it[x.id]===meAnsText(c,x));
+  const topics=[...new Set(hits.map(x=>(QS[x.k]||{}).t).filter(Boolean))];
+  const lines=[];
+  if(ql.length){
+    const ht=topics.slice(0,4).join(', ')+(topics.length>4?' 등':'');
+    if(hits.length/ql.length>=0.7&&topics.length>=2) lines.push(`${song} 감상 활동에서 ${ht}의 음악적 특징을 정확히 변별하며 곡의 구조와 소리 흐름을 깊이 있게 파악함.`);
+    else if(topics.length>=2) lines.push(`${song} 감상 활동에서 ${ht} 등 주요 음악 요소의 특징을 주의 깊게 듣고 구분함.`);
+    else if(topics.length===1) lines.push(`${song} 감상 활동에서 ${ht}의 특징을 포착하며 음악의 흐름에 귀 기울여 감상함.`);
+    else lines.push(`${song} 감상 활동에서 음악의 흐름과 소리 변화에 귀 기울이며 감상 활동에 참여함.`);
+  } else lines.push(`${song} 감상 활동에서 다양한 소리 요소와 분위기의 변화에 귀 기울이며 감상 과정에 성실히 참여함.`);
+
+  const w2=meCleanPh((sub.s2||'').replace(/\s*·\s*/g,', '),26), col=meCleanPh(it['6-2'],12), w1=meCleanPh(sub.s1,24), sc=meCleanScene(sub.s8,40), cw=meCleanPh(sub.cw,30);
+  let fp='';
+  if(w2&&col) fp=`곡의 분위기를 '${w2}'의 정서와 '${col}' 색채 이미지로 포착하고`;
+  else if(w2) fp=`곡의 인상을 '${w2}'의 정서로 포착하고`;
+  else if(col) fp=`곡의 분위기를 '${col}' 색채 이미지로 표현하고`;
+  else if(w1) fp=`소리의 질감을 '${w1}'${meJosa(w1,'으로')} 비유하고`;
+  if(sc){
+    const hasEnd=/(?:장면|모습|풍경|순간)$/.test(sc);
+    const scPart=hasEnd?`'${sc}'${meJosa(sc,'을를')} 떠올리며`:`'${sc}' 장면을 떠올리며`;
+    lines.push((fp?fp+' ':'')+`${scPart} 음악적 심상을 구체적으로 표현함.`);
+  } else if(fp&&cw) lines.push(`${fp} 소리의 특징과 색채 인상을 연결하여 감각적으로 해석함.`);
+  else if(fp) lines.push(fp.replace(/하고$/,'하며')+' 음악이 주는 분위기를 감각적으로 표현함.');
+
+  const t3=String(sub.s3w||'').trim(), t9=sub.s9x?'':String(sub.s9||'').trim();
+  const lv3=meRuleLv(t3), lv9=sub.s9x?0:meRuleLv(t9), kws=ME_KWS.filter(x=>x[1].test(t3+' '+t9+' '+(sub.cw||''))).map(x=>x[0]).slice(0,3);
+  const kwStr=kws.join(', ');
+  if(lv9===2||(lv9>=1&&lv3>=1)) lines.push(`특히 ${kwStr||'소리의 변화'}에 주목하여 감정이 고조되는 근거와 자신의 감상을 짜임새 있게 서술하는 등 음악적 감수성과 표현력을 보임.`);
+  else if(lv9===1||lv3>=1) lines.push(kwStr?`인상 깊은 대목에서 ${kwStr}${meJosa(kws[kws.length-1],'이가')} 주는 느낌을 자신의 언어로 서술하며 음악에 공감하는 태도를 보임.`:`인상 깊은 부분에서 느낀 감정과 음악의 분위기를 자신의 언어로 솔직하게 서술함.`);
+  else if(!sub.s9x&&(meCleanPh(t9,20)||meCleanPh(t3,20))) lines.push(`감상 후 곡에서 받은 인상을 자신의 말로 간략히 정리함.`);
+  return lines.join(' ');
+}
+const meNormSid=s=>String(s==null?'':s).replace(/\s/g,'');
+const meClsOf=sid=>sid.length>=4?sid.slice(0,sid.length-2):'기타';
+const meClsName=c=>c==='기타'?'기타':(c.length===2?`${c[0]}학년 ${c[1]}반`:c.length===3?`${c[0]}학년 ${+c.slice(1)}반`:c+'반');
+const meFmtT=ms=>{ if(!ms) return ''; const d=new Date(ms); return `${d.getMonth()+1}/${d.getDate()} ${d.getHours()}:${String(d.getMinutes()).padStart(2,'0')}`; };
+const meMins=s=>s>=60?Math.floor(s/60)+'분 '+(s%60)+'초':s+'초';
+function meOv(card){ const c=meCfg(); return ((c.ov||{})[card])||{}; }
+function meSaveOv(card,sid,val){ const c=meCfg(); c.ov=c.ov||{}; c.ov[card]=c.ov[card]||{}; if(val&&Object.keys(val).length) c.ov[card][sid]=val; else delete c.ov[card][sid]; lsSet('clara-me',c); }
+
+function meParseSubs(rawList){
+  const out=[];
+  (rawList||[]).forEach(raw=>{
+    const s=String(raw||'').trim(); if(s[0]!=='{'||s.indexOf('"app":"clara')<0) return;
+    try{ const o=JSON.parse(s); if(!o||!String(o.app||'').startsWith('clara')) return;
+      const {sig,...rest}=o; o._sig=sig?(md5(JSON.stringify(rest)+'|clara-sig-1').slice(0,12)===sig?'ok':'bad'):'none';
+      o._fp=sig||md5(s).slice(0,12); o.sid=meNormSid(o.sid); out.push(o); }catch(e){}
+  });
+  return out;
+}
+function meGroup(filterCard,r){
+  const now=r.now||Date.now(), hbs=r.rows||[], recs=meParseSubs(r.subs);
+  const buckets={};
+  hbs.forEach(h=>{ const sid=meNormSid(h.sid); if(!sid||!h.card||(filterCard&&h.card!==filterCard)) return; const k=h.card+'|'+sid; (buckets[k]=buckets[k]||{card:h.card,sid,hb:null,rs:[]}).hb=h; });
+  recs.forEach(x=>{ if(!x.sid||!x.card||(filterCard&&x.card!==filterCard)) return; const k=x.card+'|'+x.sid; (buckets[k]=buckets[k]||{card:x.card,sid:x.sid,hb:null,rs:[]}).rs.push(x); });
+  return Object.values(buckets).map(b=>{
+    const c=meCardOf(b.card), O=meOv(b.card), o=O[b.sid]||{}, rs=b.rs, hb=b.hb;
+    rs.sort((x,y)=>(x.t1||x.t0||0)-(y.t1||y.t0||0));
+    const subs=rs.filter(x=>!x.st), sub=subs[subs.length-1]||null;
+    const hg=hb?String(hb.g||'').split('/').map(n=>+n||0):[];
+    const g={}; ['lv','lf','sp','ps','ab','rs','pk','sh'].forEach(k=>g[k]=Math.max(0,...rs.map(x=>+(x.g||{})[k]||0)));
+    g.lv=Math.max(g.lv,hg[0]||0); g.lf=Math.max(g.lf,hg[1]||0); g.sp=Math.max(g.sp,hg[2]||0); g.ps=Math.max(g.ps,hg[3]||0); g.ab=Math.max(g.ab,hg[4]||0); g.sh=Math.max(g.sh,hg[5]||0);
+    const stPair=sub||hb&&hb.s==='sub'?['제출','sub']:hb?(now-hb.t>40000?['연결 끊김','off']:hb.s==='away'?['화면 벗어남','aw']:['응시 중','on']):['미제출','off'];
+    const ago=hb&&hb.t?(Math.max(0,Math.round((now-hb.t)/1000))<60?Math.max(0,Math.round((now-hb.t)/1000))+'초 전':Math.round((now-hb.t)/60)+'분 전'):'';
+    const warn=[]; if(subs.length>1) warn.push(`제출 ${subs.length}건`);
+    const nm=o.nm||(sub&&sub.nm)||(hb&&hb.nm)||(rs[rs.length-1]&&rs[rs.length-1].nm)||'';
+    let obj=null, ql=[];
+    if(sub&&c&&c.key){ ql=qList(c).filter(x=>QS[x.k].graded); const it=sub.it||{}; obj={ok:ql.filter(x=>it[x.id]&&it[x.id]===meAnsText(c,x)).length,n:ql.length}; }
+    let ds=null, stDraft={txt:'',by:''};
+    if(sub){
+      const f=k=>o['d_'+k]!=null?{lv:+o['d_'+k],by:'교사'}:{lv:meRuleLv(k==='s3'?sub.s3w:sub.s9),by:'기본'};
+      ds={s3:f('s3'),s9:sub.s9x?{lv:0,by:'미작성'}:f('s9')};
+      const auto=meAutoSetuk(sub,c);
+      stDraft=o.st&&String(o.st).trim()?{txt:String(o.st).trim(),by:'교사 수정'}:{txt:auto,by:'기본 정리'};
+    }
+    const au=sub?Object.values(sub.au||{}).reduce((a,v)=>a+v,0):0, dur=sub&&sub.t1&&sub.t0?Math.round((sub.t1-sub.t0)/1000):0;
+    const chips=[], clr=o.clr||{}, add=(k,txt,lvl)=>chips.push({k,txt,lvl,x:!!clr[k]});
+    if(g.lv) add('lv',`이탈 ${g.lv}회(${meMins(g.lf)})`,g.lv>=3||g.lf>=15?'b':'w');
+    if(g.sp) add('sp',`분할 ${g.sp}회`,'w');
+    if(g.ps) add('ps',`붙여넣기 ${g.ps}회`,'w');
+    if(g.ab) add('ab',`대량 입력 ${g.ab}회`,'w');
+    if(g.sh) add('sh',`짧은 서술 ${g.sh}회`,'');
+    if(g.rs) add('rs',`다시 시작 ${g.rs}회`,'w');
+    if(g.pk) add('pk','다른 학번 먼저 봄','w');
+    if(sub&&sub.au&&au<30) add('au',`음원 ${Math.round(au)}초만 들음`,'w');
+    if(dur&&dur<180) add('dur',`${meMins(dur)} 만에 제출`,'w');
+    if(sub&&sub.auto) add('auto','자동 제출','');
+    if(rs.some(x=>x._sig==='bad')) add('sig','서명 불일치','b');
+    const sus=chips.filter(x=>!x.x&&x.lvl).length+(chips.some(x=>!x.x&&x.lvl==='b')?2:0);
+    const sidDisp=o.sid||b.sid, mode=(sub&&sub.mode)||(hb&&hb.m)||(rs[0]&&rs[0].mode)||'a';
+    return {key:b.card+'|'+b.sid,card:b.card,sid:sidDisp,osid:b.sid,nm,cls:meClsOf(sidDisp),hb,rs,sub,subs,obj,ds,st:stDraft,stPair,ago,q:hb?hb.q:'',warn,chips,sus,dur,au,mode};
+  });
+}
+function liveDrawFromState(){
+  const r=LIVE_STATE.data, card=LIVE_STATE.card, box=$('#liveBox'); if(!box||!r) return;
+  const all=meGroup(card,r);
+  const classes=['전체',...[...new Set(all.map(s=>s.cls))].sort()];
+  if(!classes.includes(LIVE_STATE.cls)) LIVE_STATE.cls='전체';
+  $('#lvCls').innerHTML=all.length?classes.map(k=>`<button type="button" class="metab${k===LIVE_STATE.cls?' on':''}" data-mc="${esc(k)}">${esc(k==='전체'?'전체':meClsName(k))}</button>`).join(''):'';
+  document.querySelectorAll('[data-mc]').forEach(b=>b.onclick=()=>{ LIVE_STATE.cls=b.dataset.mc; liveDrawFromState(); });
+  const q=($('#lvQ')&&$('#lvQ').value.trim())||'', so=($('#lvSort')&&$('#lvSort').value)||'sid';
+  const scoreOf=s=>(s.obj?s.obj.ok:0)+(s.ds?s.ds.s3.lv+s.ds.s9.lv:0);
+  const view=all.filter(s=>(LIVE_STATE.cls==='전체'||s.cls===LIVE_STATE.cls)&&(!q||s.sid.includes(q)||s.nm.includes(q)));
+  view.sort(so==='score'?(a,b)=>scoreOf(b)-scoreOf(a)||a.sid.localeCompare(b.sid,undefined,{numeric:true}):so==='sus'?(a,b)=>b.sus-a.sus||a.sid.localeCompare(b.sid,undefined,{numeric:true}):(a,b)=>a.card.localeCompare(b.card)||a.sid.localeCompare(b.sid,undefined,{numeric:true}));
+  LIVE_STATE.view=view;
+
+  const cnt={on:0,aw:0,off:0,sub:0}; view.forEach(s=>{ cnt[s.stPair[1]]=(cnt[s.stPair[1]]||0)+1; });
+  const done=view.filter(s=>s.sub), graded=done.filter(s=>s.obj&&s.obj.n);
+  const avg=graded.length?Math.round(graded.reduce((a,s)=>a+s.obj.ok/s.obj.n,0)/graded.length*100)+'%':'–';
+  $('#lvSum').innerHTML=all.length?[[view.length,'학생'],[cnt.on,'응시 중'],[cnt.aw,'화면 벗어남'],[done.length,'제출'],[view.length-done.length,'미제출'],[avg,'소리 문항 평균']].map(x=>`<div><b>${esc(x[0])}</b><div>${esc(x[1])}</div></div>`).join(''):'';
+  if($('#lvAct')) $('#lvAct').hidden=!view.length;
+  if($('#lvClean')) $('#lvClean').hidden=!card;
+
+  const oldWarn=r.v>=2?'':'<p class="warn">⚠ 시트의 Apps Script가 예전 버전이라 실시간 접속만 보이고 제출 답안은 아직 통합되지 않았어요. 아래 [시트 연결 설정]의 최신 <code>clara-live.gs</code>로 바꾸고 [배포 관리 → 수정 → 새 버전]으로 배포해 주세요.</p>';
+  if(!view.length){ box.innerHTML=oldWarn+'<p class="hint">아직 접속하거나 제출한 학생이 없어요. (10초마다 자동 새로 고침)</p>'; return; }
+  const lvT=d=>d?['부족','보통','충분'][d.lv]||'–':'';
+  box.innerHTML=oldWarn+`<p class="hint" style="margin:0 0 6px">학생 줄을 누르면 답안 전체와 생기부(세특) 초안을 자세히 보고 고칠 수 있어요. (10초마다 자동 새로 고침)</p>
+    <table class="livet"><thead><tr>${card?'':'<th>곡</th>'}<th>학번</th><th>이름</th><th>상태 · 진행</th><th>소리 문항</th><th>근거 · 감상</th><th>이탈 · 기록</th><th>생기부 초안</th></tr></thead>
+    <tbody>${view.map((s,i)=>`<tr class="r" data-mi="${i}" tabindex="0">${card?'':`<td><small>${esc(s.card)}</small></td>`}<td>${esc(s.sid)}${s.mode==='e'?' <span class="mchip">평가</span>':''}</td><td>${esc(s.nm)}</td>
+      <td class="${s.stPair[1]}">${esc(s.stPair[0])}${s.sub?` <small class="hint">${esc(meFmtT(s.sub.t1))}</small>`:s.q?` <small class="hint">${esc(s.q)}</small>`:''}${!s.sub&&s.ago?`<br><small class="hint">${esc(s.ago)}</small>`:''}</td>
+      <td>${s.obj?`<b>${s.obj.ok}</b>/${s.obj.n}`:s.sub?'<small class="hint">카드 없음</small>':'–'}</td>
+      <td>${s.ds?`${esc(lvT(s.ds.s3))} · ${esc(lvT(s.ds.s9))}`:'–'}</td>
+      <td>${s.warn.map(w=>`<span class="mchip b">${esc(w)}</span>`).join('')}${s.chips.length?s.chips.map(x=>`<span class="mchip ${x.lvl}${x.x?' x':''}">${esc(x.txt)}</span>`).join(''):'<small class="hint">–</small>'}</td>
+      <td class="mest">${s.st&&s.st.txt?`<div class="st2" title="${esc(s.st.txt)}">${esc(s.st.txt)}</div><button class="btn ghost small" type="button" data-mcp="${i}" style="margin-top:3px;padding:2px 8px;font-size:.75rem">복사</button>`:'<small class="hint">제출 후 생성</small>'}</td></tr>`).join('')}</tbody></table>`;
+  box.querySelectorAll('tr.r').forEach(tr=>{ const open=()=>meOpenDetail(LIVE_STATE.view[+tr.dataset.mi]); tr.onclick=open; tr.onkeydown=e=>{ if(e.key==='Enter') open(); }; });
+  box.querySelectorAll('[data-mcp]').forEach(b=>b.onclick=e=>{ e.stopPropagation(); const s=LIVE_STATE.view[+b.dataset.mcp]; if(s&&s.st&&s.st.txt) copyText(s.st.txt,`${s.sid} ${s.nm} 생기부 초안을 복사했어요.`); });
+}
 function liveWatch(card){
   const c=meCfg(); if(!c.lvUrl||!$('#liveBox')) return;
-  if(card){ c.cards=[card].concat((c.cards||[]).filter(x=>x!==card)).slice(0,10); lsSet('clara-me',c); liveCards(); $('#lvCard').value=card; }
-  clearInterval(liveWatch.iv); $('#lvStop').hidden=false;
-  const draw=async()=>{ const r=await liveFetch(card), box=$('#liveBox'); if(!box) return;
-    if(!r||!r.ok){ box.innerHTML=`<p class="err">${r&&r.err==='key'?'비밀번호가 맞지 않아요. [내 설정]을 확인해 주세요.':'현황을 불러오지 못했어요. 잠시 뒤 다시 시도해요.'}</p>`; return; }
-    const now=r.now||Date.now(), rows=(r.rows||[]).sort((a,b)=>String(a.sid).localeCompare(String(b.sid)));
-    const st=x=>x.s==='sub'?['제출','sub']:now-x.t>40000?['연결 끊김','off']:x.s==='away'?['화면 벗어남','aw']:['응시 중','on'];
-    const cnt={}; rows.forEach(x=>{ const k=st(x)[0]; cnt[k]=(cnt[k]||0)+1; });
-    const ago=t=>{ const s=Math.max(0,Math.round((now-t)/1000)); return s<60?s+'초 전':Math.round(s/60)+'분 전'; };
-    box.innerHTML=`<p><b>${rows.length}명</b> ${Object.entries(cnt).map(([k,v])=>`${k} ${v}`).join(' · ')} <span class="hint">(10초마다 새로 고침)</span></p>
-      <table class="livet"><tr><th>학번</th><th>이름</th><th>상태</th><th>진행</th><th>이탈·분할·붙여넣기</th><th>마지막 신호</th></tr>${rows.map(x=>{ const [l,cl]=st(x), g=String(x.g||'').split('/');
-        return `<tr><td>${esc(x.sid)}</td><td>${esc(x.nm)}</td><td class="${cl}">${l}${x.m==='e'?' <small>평가</small>':''}</td><td>${esc(x.q||'')}</td><td>${esc((g[0]||0)+'회('+(g[1]||0)+'초) · '+(g[2]||0)+' · '+(g[3]||0))}</td><td>${ago(x.t)}</td></tr>`; }).join('')}</table>
-      ${card?`<p><button class="btn ghost small" id="lvClr" type="button">이 곡 접속 기록 지우기</button></p>`:''}`;
-    const cl=$('#lvClr'); if(cl) cl.onclick=async()=>{ if(!confirm(card+' 곡의 접속 기록을 모두 지울까요? (제출한 답은 그대로예요)')) return; const q=await liveFetch(card,{a:'clear'}); toast(q&&q.ok?'접속 기록을 지웠어요.':'지우지 못했어요.'); draw(); };
+  LIVE_STATE.card=card||'';
+  if(card){ c.cards=[card].concat((c.cards||[]).filter(x=>x!==card)).slice(0,25); lsSet('clara-me',c); liveCards(); $('#lvCard').value=card; }
+  clearInterval(liveWatch.iv); if($('#lvStop')) $('#lvStop').hidden=false;
+  const pull=async()=>{
+    const r=await liveFetch(LIVE_STATE.card), box=$('#liveBox'); if(!box) return;
+    if(!r||!r.ok){ box.innerHTML=`<p class="err">${r&&r.err==='key'?'비밀번호가 맞지 않아요. 아래 [시트 연결 설정]을 확인해 주세요.':'현황을 불러오지 못했어요. 잠시 뒤 다시 시도해요.'}</p>`; return; }
+    if(r.cards&&r.cards.length){ liveCards(r.cards); $('#lvCard').value=LIVE_STATE.card; await meEnsureCards(r.cards); }
+    if(LIVE_STATE.card) await meEnsureCards([LIVE_STATE.card]);
+    LIVE_STATE.data=r; liveDrawFromState();
   };
-  draw(); liveWatch.iv=setInterval(draw,10000);
+  const cl=$('#lvClr'); if(cl) cl.onclick=async()=>{ if(!LIVE_STATE.card||!confirm(LIVE_STATE.card+' 곡의 실시간 접속 기록만 지울까요? (제출된 답안은 그대로 남아요)')) return; const q=await liveFetch(LIVE_STATE.card,{a:'clear'}); toast(q&&q.ok?'접속 기록을 지웠어요.':'지우지 못했어요.'); pull(); };
+  const cs=$('#lvClrSub'); if(cs) cs.onclick=async()=>{
+    if(!LIVE_STATE.card) return;
+    if(($('#lvDelIn')&&$('#lvDelIn').value.trim())!=='삭제'){ toast("확인 칸에 '삭제'라고 입력해 주세요."); return; }
+    const q=await liveFetch(LIVE_STATE.card,{a:'clearsub'});
+    if(q&&q.ok){ if($('#lvDelIn')) $('#lvDelIn').value=''; toast('이 곡의 제출 기록을 모두 지웠어요.'); pull(); } else toast('제출 기록을 지우지 못했어요.');
+  };
+  pull(); liveWatch.iv=setInterval(pull,10000);
+}
+function meOpenDetail(s){
+  if(!s) return;
+  let dlg=$('#medlg');
+  if(!dlg){ dlg=document.createElement('div'); dlg.id='medlg'; dlg.setAttribute('role','dialog'); document.body.appendChild(dlg);
+    dlg.addEventListener('click',e=>{ if(e.target===dlg) dlg.remove(); }); }
+  const c=meCardOf(s.card), sub=s.sub, o=Object.assign({},meOv(s.card)[s.osid]||{});
+  const it=(sub&&sub.it)||{}, ql=c&&c.key?qList(c).filter(x=>QS[x.k].graded):Object.keys(it).filter(k=>k!=='6-2').map(id=>({id,k:id.split('.')[0],m:id.split('.')[1]||''}));
+  const lvSel=(k,d)=>`<select data-md="${k}" style="width:auto;margin-top:4px;padding:4px 8px;font-size:.86rem"><option value="">${d.by==='교사'?'기본 판정으로 되돌리기':'기본 판정 ('+(['부족','보통','충분'][d.lv]||'–')+')'}</option>${['부족','보통','충분'].map((t,i)=>`<option value="${i}"${o['d_'+k]==i&&o['d_'+k]!==''&&o['d_'+k]!=null?' selected':''}>${t}로 고치기</option>`).join('')}</select>`;
+  dlg.innerHTML=`<div class="in"><div class="dh"><h2>${esc(s.sid)} ${esc(s.nm)} <small class="hint" style="font-size:.85rem">${esc(meShortSong(c,s.card))}</small></h2><button class="btn ghost small" type="button" id="mdClose">닫기</button></div>
+    <div class="db">
+      ${s.warn.map(w=>`<p class="err">${esc(w)}</p>`).join('')}
+      <p class="hint">상태: <b>${esc(s.stPair[0])}</b>${sub?` · 제출 ${esc(meFmtT(sub.t1))} · 걸린 시간 ${esc(meMins(s.dur))} · 음원 청취 ${esc(Object.entries(sub.au||{}).map(([m,v])=>m+' '+v+'초').join(', ')||'기록 없음')} · ${sub.mode==='e'?'평가':'활동'}`:s.q?` · 진행 ${esc(s.q)}`:''}</p>
+      ${sub?`<div class="qa"><h2>생기부(세특) 초안 <small class="hint">(${esc(s.st.by)})</small></h2>
+        <textarea id="mdStTa" rows="4">${esc(s.st.txt)}</textarea>
+        <p class="row"><button class="btn small" type="button" id="mdStCp">초안 복사</button><button class="btn ghost small" type="button" id="mdStSv">수정 내용 저장</button>${o.st?'<button class="btn ghost small" type="button" id="mdStRs">기본 초안으로 되돌리기</button>':''}</p></div>`:'<p class="hint">아직 최종 답안을 제출하지 않았어요. 제출하면 객관식 채점과 생기부 초안이 바로 나타나요.</p>'}
+      <div class="qa"><h2>이탈 · 참여 기록</h2>
+        ${s.chips.length?s.chips.map(x=>`<p><span class="mchip ${x.lvl}${x.x?' x':''}">${esc(x.txt)}</span> <button class="btn ghost small" type="button" data-mclr="${esc(x.k)}" style="padding:2px 8px;font-size:.78rem">${x.x?'되돌리기':'오탐이라 지우기'}</button></p>`).join(''):'<p class="hint">특이 기록이 없어요.</p>'}</div>
+      ${sub?`<div class="qa"><h2>소리 문항 ${s.obj?`(${s.obj.ok}/${s.obj.n})`:'(정답 카드 없음)'}</h2>
+        ${ql.map(x=>{ const a=it[x.id], k=c&&c.key?meAnsText(c,x):''; return `<p><b>${esc((QS[x.k]||{}).t||x.k)}${x.m&&c&&c.sections&&c.sections.length>1?' · '+esc(x.m):''}</b> — 학생: ${esc(a||'(미응답)')} ${k?(a===k?'<span class="ok">✓</span>':`<span class="err">✗ (정답: ${esc(k)})</span>`):''}</p>`; }).join('')}</div>
+      <div class="qa"><h2>느낌과 서술</h2>
+        <p><b>촉감 · 한 단어 · 색:</b> ${esc(sub.s1||'–')} / ${esc(sub.s2||'–')} / ${esc(it['6-2']||'–')}</p>
+        ${sub.cw?`<div class="txt">색 이유: ${esc(sub.cw)}</div>`:''}
+        <p style="margin-top:8px"><b>가장 강한 순간과 이유</b> — ${esc(['부족','보통','충분'][s.ds.s3.lv])} <small class="hint">(${esc(s.ds.s3.by)})</small></p>
+        <div class="txt">${esc(sub.s3p||'')}${sub.s3p?'\n':''}${esc(sub.s3w||'(미응답)')}</div>${lvSel('s3',s.ds.s3)}
+        <p style="margin-top:8px"><b>떠오른 장면</b></p><div class="txt">${esc(sub.s8||'(미응답)')}</div>
+        <p style="margin-top:8px"><b>나만의 감상평</b> — ${esc(sub.s9x?'미작성':['부족','보통','충분'][s.ds.s9.lv])} <small class="hint">(${esc(s.ds.s9.by)})</small></p>
+        <div class="txt">${sub.s9x?'(작성하지 않음)':esc(sub.s9||'(미응답)')}</div>${sub.s9x?'':lvSel('s9',s.ds.s9)}</div>`:''}
+      <div class="qa"><h2>학번 · 이름 고치기</h2>
+        <p class="row"><input type="text" id="mdSid" value="${esc(s.sid)}" style="width:auto;flex:1 1 110px" aria-label="학번"><input type="text" id="mdNm" value="${esc(s.nm)}" style="width:auto;flex:1 1 110px" aria-label="이름"><button class="btn ghost small" type="button" id="mdFix">저장</button></p></div>
+      ${s.rs.length?`<div class="qa"><h2>시트 제출 내역 (${s.rs.length}건)</h2>${s.rs.map((rec,idx)=>`<p class="row"><span style="flex:1">${rec.st?'시작 기록':'최종 제출'} · ${esc(meFmtT(rec.st?rec.t0:rec.t1))} ${rec._sig==='bad'?'<span class="mchip b">서명 불일치</span>':''}</span>${rec._fp?`<button class="btn ghost small" type="button" data-mrm="${idx}" style="padding:2px 8px;font-size:.78rem">시트에서 삭제</button>`:''}</p>`).join('')}</div>`:''}
+    </div></div>`;
+  const refresh=()=>{ liveDrawFromState(); const nxt=LIVE_STATE.view.find(x=>x.key===s.key)||(LIVE_STATE.data?meGroup(LIVE_STATE.card,LIVE_STATE.data).find(x=>x.key===s.key):null); if(nxt) meOpenDetail(nxt); else dlg.remove(); };
+  $('#mdClose',dlg).onclick=()=>dlg.remove();
+  if(sub){
+    $('#mdStCp',dlg).onclick=()=>copyText($('#mdStTa',dlg).value.trim(),'생기부 초안을 복사했어요.');
+    $('#mdStSv',dlg).onclick=()=>{ const v=$('#mdStTa',dlg).value.trim(); if(v) o.st=v; else delete o.st; meSaveOv(s.card,s.osid,o); toast('생기부 초안을 저장했어요.'); refresh(); };
+    if($('#mdStRs',dlg)) $('#mdStRs',dlg).onclick=()=>{ delete o.st; meSaveOv(s.card,s.osid,o); toast('기본 초안으로 되돌렸어요.'); refresh(); };
+  }
+  dlg.querySelectorAll('[data-mclr]').forEach(b=>b.onclick=()=>{ const k=b.dataset.mclr; o.clr=o.clr||{}; if(o.clr[k]) delete o.clr[k]; else o.clr[k]=1; meSaveOv(s.card,s.osid,o); refresh(); });
+  dlg.querySelectorAll('[data-md]').forEach(sl=>sl.onchange=()=>{ const k='d_'+sl.dataset.md; if(sl.value==='') delete o[k]; else o[k]=+sl.value; meSaveOv(s.card,s.osid,o); refresh(); });
+  $('#mdFix',dlg).onclick=()=>{ const a=meNormSid($('#mdSid',dlg).value), n=$('#mdNm',dlg).value.trim(); if(a&&a!==s.osid) o.sid=a; else delete o.sid; if(n) o.nm=n; meSaveOv(s.card,s.osid,o); toast('학번·이름을 고쳤어요.'); refresh(); };
+  dlg.querySelectorAll('[data-mrm]').forEach(b=>b.onclick=async()=>{
+    if(b.dataset.sure!=='1'){ b.dataset.sure='1'; b.textContent='정말 지울까요?'; return; }
+    const rec=s.rs[+b.dataset.mrm]; b.disabled=true;
+    const q=await liveFetch(s.card,{a:'delsub',sid:s.osid,fp:rec._fp});
+    if(q&&q.ok){ toast('시트에서 삭제했어요.'); LIVE_STATE.data=await liveFetch(LIVE_STATE.card); refresh(); } else { b.disabled=false; toast('삭제하지 못했어요.'); }
+  });
+}
+function meTableRows(){
+  const lv=d=>d?['부족','보통','충분'][d.lv]||'':'';
+  return [['곡','학번','이름','반','상태','소리 문항 정답','소리 문항 수','근거 쓰기','감상평','기록','제출 시각','감상평 원문','생기부 초안'],
+    ...LIVE_STATE.view.map(s=>[s.card,s.sid,s.nm,meClsName(s.cls),s.stPair[0],s.obj?s.obj.ok:'',s.obj?s.obj.n:'',lv(s.ds&&s.ds.s3),s.sub&&s.sub.s9x?'미작성':lv(s.ds&&s.ds.s9),[...s.warn,...s.chips.map(x=>x.x?`${x.txt}(지움)`:x.txt)].join(' / '),s.sub?meFmtT(s.sub.t1):'',s.sub?(s.sub.s9||''):'',s.st?s.st.txt:''])];
+}
+function meCopyTable(){
+  if(!LIVE_STATE.view.length){ toast('복사할 기록이 없어요.'); return; }
+  const t=meTableRows().map(r=>r.map(v=>String(v).replace(/[\t\n]/g,' ')).join('\t')).join('\n');
+  copyText(t,'표(생기부 초안 포함)를 복사했어요. 엑셀이나 시트에 붙여 넣으세요.');
+}
+function meDownloadCsv(){
+  if(!LIVE_STATE.view.length){ toast('저장할 기록이 없어요.'); return; }
+  const csv='\uFEFF'+meTableRows().map(r=>r.map(v=>'"'+String(v).replace(/"/g,'""')+'"').join(',')).join('\r\n');
+  const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));
+  a.download=`클라라_${LIVE_STATE.card||'전체'}_${LIVE_STATE.cls}.csv`; document.body.appendChild(a); a.click(); a.remove();
 }
 /* ---------- 음원 확인 (위키미디어 커먼즈 API, 키 불필요) ---------- */
 const COMMONS_API='https://commons.wikimedia.org/w/api.php';
@@ -3503,7 +3815,7 @@ async function startStudent(app){
     if(entry) FORM={url:formPostUrl(fid),entry};
   }
   LIMIT=Math.max(0,parseInt(P.get('t'),10)||0);
-  KEY='clara-st-'+C.id+'-'+md5((P.get('c')||P.get('k'))+'|'+(fid||'')).slice(0,8);
+  KEY='clara-st-'+C.id+'-'+md5((P.get('c')||P.get('k'))+'|'+(fid||LIVE_ID||'')).slice(0,8);
   if(!EXAM) lsDel(KEY);
   St=EXAM?lsGet(KEY):null; if(St&&St.v!==APP) St=null; /* 평가용 링크만 기기에 진행을 남긴다(활동용 링크는 휘발) */
   St=St||{v:APP,si:0,log:[],a:{},g:{lv:0,lf:0,sp:0,ps:0},plays:{},seed:Math.floor(Math.random()*1e9),sent:false};
@@ -4266,12 +4578,12 @@ function guardStart(){
 }
 function guardStop(){ guardBack(); Guard.on=false; }
 
-/* ---------- 실시간 접속 신호 (개인 페이지에서 만든 링크: lv=앱스스크립트 배포 ID) ---------- */
+/* ---------- 실시간 접속 신호 · 시트 직결 제출 (/me/ 링크: lv=앱스스크립트 배포 ID) ---------- */
 const LIVE_ID=(P.get('lv')||'').replace(/[^A-Za-z0-9_-]/g,'');
 const Live={iv:0};
 function liveBeat(state){
   if(!LIVE_ID||!St||!St.a||!St.a.sid) return;
-  const q=new URLSearchParams({a:'hb',card:C.id,sid:St.a.sid,nm:St.a.nm||'',s:state||(St.sent?'sub':document.hidden?'away':'on'),q:Math.min(St.si,STEPS.length-1)+'/'+(STEPS.length-1),g:[St.g.lv||0,St.g.lf||0,St.g.sp||0,St.g.ps||0].join('/'),m:EXAM?'e':'a'});
+  const q=new URLSearchParams({a:'hb',card:C.id,sid:St.a.sid,nm:St.a.nm||'',s:state||(St.sent?'sub':document.hidden?'away':'on'),q:Math.min(St.si,STEPS.length-1)+'/'+(STEPS.length-1),g:[St.g.lv||0,St.g.lf||0,St.g.sp||0,St.g.ps||0,St.g.ab||0,St.g.sh||0].join('/'),m:EXAM?'e':'a'});
   try{ fetch('https://script.google.com/macros/s/'+LIVE_ID+'/exec?'+q,{mode:'no-cors',credentials:'omit',keepalive:true}).catch(()=>{}); }catch(e){}
 }
 function liveStart(){ if(!LIVE_ID||Live.iv||St.sent) return; liveBeat(); Live.iv=setInterval(()=>liveBeat(),12000); }
@@ -4314,11 +4626,25 @@ function payload(){
 /* 서명: 제출 기록을 손으로 고쳤는지 교사 화면에서 확인한다(완전한 보안은 아니고 흔적 확인용) */
 function signed(p){ const s=JSON.stringify(p); return Object.assign({},p,{sig:md5(s+'|clara-sig-1').slice(0,12)}); }
 async function sendForm(start){
-  if(!FORM) return false;
+  if(!FORM&&!LIVE_ID) return false;
   const p0=payload(); if(start){ p0.st=1; p0.t1=0; }
-  const p=signed(p0), body=new URLSearchParams();
-  body.set('entry.'+FORM.entry.sid,p.sid); body.set('entry.'+FORM.entry.nm,p.nm); body.set('entry.'+FORM.entry.data,JSON.stringify(p));
-  try{ await fetch(FORM.url,{method:'POST',mode:'no-cors',body,credentials:'omit',keepalive:true}); return true; }catch(e){ return false; }
+  const p=signed(p0), raw=JSON.stringify(p);
+  let ok=false;
+  if(FORM){
+    const body=new URLSearchParams();
+    body.set('entry.'+FORM.entry.sid,p.sid); body.set('entry.'+FORM.entry.nm,p.nm); body.set('entry.'+FORM.entry.data,raw);
+    try{ await fetch(FORM.url,{method:'POST',mode:'no-cors',body,credentials:'omit',keepalive:true}); ok=true; }catch(e){}
+  }
+  if(LIVE_ID){
+    const u='https://script.google.com/macros/s/'+LIVE_ID+'/exec', body=new URLSearchParams({a:'sub',data:raw});
+    try{
+      const r=await fetch(u,{method:'POST',body,credentials:'omit',keepalive:true});
+      const j=await r.json(); if(j&&j.ok) ok=true;
+    }catch(e){
+      try{ await fetch(u,{method:'POST',mode:'no-cors',body,credentials:'omit',keepalive:true}); ok=true; }catch(e2){}
+    }
+  }
+  return ok;
 }
 function showFinal(){
   const a=St.a, ans=a.it||{};
@@ -4352,7 +4678,7 @@ function showFinal(){
   document.body.classList.add('done');
   syncViewMode();
   if(!showFinal.bound){ showFinal.bound=1; document.addEventListener('click',e=>{ const b=e.target.closest&&e.target.closest('.rlb'); if(!b) return; const r=relistenList()[+b.dataset.i]; if(r) seekTo(r.m,Math.max(0,r.t-1)); }); }
-  const status=!FORM?'<p class="warn center" style="margin:0">미리보기 링크라서 선생님께 제출되지 않았어요.</p>':St.sent?'<p class="ok center" style="margin:0">✅ 선생님께 제출했어요. 이 화면을 닫아도 돼요.</p>':'<p class="warn center" style="margin:0">제출하지 못했어요. 인터넷 연결을 확인하고 다시 보내 주세요.</p><p class="center" style="margin:8px 0 0"><button class="btn" id="resend" type="button">다시 보내기</button></p>';
+  const status=!(FORM||LIVE_ID)?'<p class="warn center" style="margin:0">미리보기 링크라서 선생님께 제출되지 않았어요.</p>':St.sent?'<p class="ok center" style="margin:0">✅ 선생님께 제출했어요. 이 화면을 닫아도 돼요.</p>':'<p class="warn center" style="margin:0">제출하지 못했어요. 인터넷 연결을 확인하고 다시 보내 주세요.</p><p class="center" style="margin:8px 0 0"><button class="btn" id="resend" type="button">다시 보내기</button></p>';
   const fv=$('#finalView');
   fv.innerHTML=`<div class="fv-in"><div class="fv-card">${status}</div><div class="fv-card">${html}</div><p class="center"><button class="btn ghost small" id="fvLog" type="button">📜 지난 이야기 보기</button></p>${EXAM?'':'<p class="center" style="margin-top:14px"><button class="btn" id="fvRetry" type="button">🔄 처음부터 다시하기</button></p>'}</div>`;
   fv.hidden=false;
